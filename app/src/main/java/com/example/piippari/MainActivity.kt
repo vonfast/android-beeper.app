@@ -1,5 +1,6 @@
 package com.example.piippari
 
+import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -10,11 +11,16 @@ import android.os.CountDownTimer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,14 +29,22 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.*
 import kotlin.math.abs
+
+data class TimerPreset(val name: String, val totalMinutes: Int, val selectedMinutes: Set<Int>)
 
 class MainActivity : ComponentActivity() {
 
     private var timer: CountDownTimer? = null
     private var mediaPlayer: MediaPlayer? = null
     private var selectedSoundUri: Uri? = null
+
+    private val PREFS_NAME = "TimerPresets"
+    private val PRESETS_KEY = "presets"
+    private val gson = Gson()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,9 +63,11 @@ class MainActivity : ComponentActivity() {
             }
 
         setContent {
-            MultiAlarmTimer {
-                openSoundPicker(ringtonePickerLauncher)
-            }
+            MultiAlarmTimer(
+                onPickSound = { openSoundPicker(ringtonePickerLauncher) },
+                loadPresets = { loadPresets() },
+                savePresets = { savePresets(it) }
+            )
         }
     }
 
@@ -63,16 +79,41 @@ class MainActivity : ComponentActivity() {
         launcher.launch(intent)
     }
 
+    private fun savePresets(presets: List<TimerPreset>) {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = gson.toJson(presets)
+        prefs.edit().putString(PRESETS_KEY, json).apply()
+    }
+
+    private fun loadPresets(): List<TimerPreset> {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = prefs.getString(PRESETS_KEY, null) ?: return emptyList()
+        val type = object : TypeToken<List<TimerPreset>>() {}.type
+        return gson.fromJson(json, type)
+    }
+
     @Composable
-    fun MultiAlarmTimer(onPickSound: () -> Unit) {
+    fun MultiAlarmTimer(
+        onPickSound: () -> Unit,
+        loadPresets: () -> List<TimerPreset>,
+        savePresets: (List<TimerPreset>) -> Unit
+    ) {
 
         var timeInput by remember { mutableStateOf("") }
-        var totalMinutes by remember { mutableIntStateOf(0) }
+        var totalMinutes by remember { mutableStateOf(0) }
         var isTimeSet by remember { mutableStateOf(false) }
         var selectedMinutes by remember { mutableStateOf(setOf<Int>()) }
         var remainingTime by remember { mutableLongStateOf(0L) }
         var isRunning by remember { mutableStateOf(false) }
         val keyboardController = LocalSoftwareKeyboardController.current
+
+        var presets by remember { mutableStateOf<List<TimerPreset>>(emptyList()) }
+        var showSaveDialog by remember { mutableStateOf(false) }
+        var showLoadDialog by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            presets = loadPresets()
+        }
 
         Column(modifier = Modifier.padding(16.dp)) {
             if (!isTimeSet) {
@@ -88,15 +129,21 @@ class MainActivity : ComponentActivity() {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Button(onClick = {
-                    totalMinutes = timeInput.toIntOrNull() ?: 0
-                    if (totalMinutes > 0) {
-                        isTimeSet = true
-                        keyboardController?.hide()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    Button(onClick = {
+                        totalMinutes = timeInput.toIntOrNull() ?: 0
+                        if (totalMinutes > 0) {
+                            isTimeSet = true
+                            keyboardController?.hide()
+                        }
+                    }) {
+                        Text("Aseta aika")
                     }
-                }) {
-                    Text("Aseta aika")
+                    Button(onClick = { showLoadDialog = true }) {
+                        Text("Lataa asetus")
+                    }
                 }
+
             } else {
                 Text("Kokonaisaika: $totalMinutes minuuttia")
                 Spacer(modifier = Modifier.height(12.dp))
@@ -115,9 +162,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.height(200.dp)
                     ) {
                         items((1..totalMinutes).toList()) { minute ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
                                     checked = selectedMinutes.contains(minute),
                                     onCheckedChange = {
@@ -175,18 +220,91 @@ class MainActivity : ComponentActivity() {
                 Text("Jäljellä: ${remainingTime / 1000} sekuntia")
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Button(onClick = {
-                    stopTimer()
-                    isTimeSet = false
-                    timeInput = ""
-                    totalMinutes = 0
-                    selectedMinutes = emptySet()
-                    isRunning = false
-                    remainingTime = 0L
-                }) {
-                    Text("Muuta aikaa")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                    Button(onClick = {
+                        stopTimer()
+                        isTimeSet = false
+                        timeInput = ""
+                        totalMinutes = 0
+                        selectedMinutes = emptySet()
+                        isRunning = false
+                        remainingTime = 0L
+                    }) {
+                        Text("Muuta aikaa")
+                    }
+                    Button(onClick = { showSaveDialog = true }) {
+                        Text("Tallenna asetus")
+                    }
                 }
             }
+        }
+
+        if (showSaveDialog) {
+            var presetName by remember { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = { showSaveDialog = false },
+                title = { Text("Tallenna asetus") },
+                text = {
+                    OutlinedTextField(
+                        value = presetName,
+                        onValueChange = { presetName = it },
+                        label = { Text("Asetuksen nimi") })
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        val newPreset = TimerPreset(presetName, totalMinutes, selectedMinutes)
+                        val updatedPresets = presets + newPreset
+                        savePresets(updatedPresets)
+                        presets = updatedPresets
+                        showSaveDialog = false
+                    }) {
+                        Text("Tallenna")
+                    }
+                },
+                dismissButton = {
+                    Button(onClick = { showSaveDialog = false }) {
+                        Text("Peruuta")
+                    }
+                }
+            )
+        }
+
+        if (showLoadDialog) {
+            AlertDialog(
+                onDismissRequest = { showLoadDialog = false },
+                title = { Text("Lataa asetus") },
+                text = {
+                    LazyColumn {
+                        items(presets) { preset ->
+                            ListItem(
+                                headlineContent = { Text(preset.name) },
+                                supportingContent = { Text("${preset.totalMinutes} min, ${preset.selectedMinutes.size} hälytystä") },
+                                modifier = Modifier.clickable {
+                                    totalMinutes = preset.totalMinutes
+                                    selectedMinutes = preset.selectedMinutes
+                                    timeInput = preset.totalMinutes.toString()
+                                    isTimeSet = true
+                                    showLoadDialog = false
+                                },
+                                trailingContent = {
+                                    IconButton(onClick = {
+                                        val updatedPresets = presets.filterNot { it.name == preset.name }
+                                        savePresets(updatedPresets)
+                                        presets = updatedPresets
+                                    }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Poista asetus")
+                                    }
+                                }
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { showLoadDialog = false }) {
+                        Text("Sulje")
+                    }
+                }
+            )
         }
     }
 
