@@ -319,7 +319,6 @@ class MainActivity : ComponentActivity() {
         onFinish: () -> Unit
     ) {
         val totalMillis = totalMinutes * 60 * 1000L
-
         timer = object : CountDownTimer(totalMillis, 1000) {
 
             override fun onTick(millisUntilFinished: Long) {
