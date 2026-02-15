@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import kotlinx.coroutines.*
 import kotlin.math.abs
 
@@ -228,7 +229,7 @@ class MainActivity : ComponentActivity() {
         mediaPlayer?.stop()
         mediaPlayer?.release()
 
-        val soundToPlay = selectedSoundUri ?: Uri.parse("android.resource://$packageName/${R.raw.alarm}")
+        val soundToPlay = selectedSoundUri ?: "android.resource://$packageName/${R.raw.alarm}".toUri()
 
         mediaPlayer = MediaPlayer.create(this, soundToPlay)
         mediaPlayer?.start()
