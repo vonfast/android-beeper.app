@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun savePresets(presets: List<TimerPreset>) {
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val json = gson.toJson(presets)
         prefs.edit {
             putString(PRESETS_KEY, json)
@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadPresets(): List<TimerPreset> {
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val json = prefs.getString(PRESETS_KEY, null) ?: return emptyList()
         val type = object : TypeToken<List<TimerPreset>>() {}.type
         return gson.fromJson(json, type)
