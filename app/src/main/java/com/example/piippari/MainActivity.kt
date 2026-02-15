@@ -10,11 +10,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
@@ -102,16 +104,14 @@ class MainActivity : ComponentActivity() {
                 if (totalMinutes > 0) {
                     Text("Valitse hälytysminuutit:")
 
-                    LazyColumn(
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 150.dp),
                         modifier = Modifier.height(200.dp)
                     ) {
                         items((1..totalMinutes).toList()) { minute ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Minuutti $minute")
-
                                 Checkbox(
                                     checked = selectedMinutes.contains(minute),
                                     onCheckedChange = {
@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity() {
                                             else selectedMinutes - minute
                                     }
                                 )
+                                Text("Minuutti $minute")
                             }
                         }
                     }
