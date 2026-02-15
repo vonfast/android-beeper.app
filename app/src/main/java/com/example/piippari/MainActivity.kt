@@ -1,0 +1,204 @@
+package com.example.piippari
+
+import android.content.Intent
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.CountDownTimer
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.*
+import kotlin.math.abs
+
+class MainActivity : ComponentActivity() {
+
+    private var timer: CountDownTimer? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var selectedSoundUri: Uri? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val ringtonePickerLauncher =
+            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                val uri: Uri? =
+                    result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                if (uri != null) {
+                    selectedSoundUri = uri
+                }
+            }
+
+        setContent {
+            MultiAlarmTimer {
+                openSoundPicker(ringtonePickerLauncher)
+            }
+        }
+    }
+
+    private fun openSoundPicker(launcher: androidx.activity.result.ActivityResultLauncher<Intent>) {
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Valitse hälytysääni")
+        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, selectedSoundUri)
+        launcher.launch(intent)
+    }
+
+    @Composable
+    fun MultiAlarmTimer(onPickSound: () -> Unit) {
+
+        var totalMinutes by remember { mutableStateOf("") }
+        var selectedMinutes by remember { mutableStateOf(setOf<Int>()) }
+        var remainingTime by remember { mutableStateOf(0L) }
+        var isRunning by remember { mutableStateOf(false) }
+
+        Column(modifier = Modifier.padding(16.dp)) {
+
+            Text("Aseta kokonaisaika (minuuttia)")
+
+            OutlinedTextField(
+                value = totalMinutes,
+                onValueChange = { totalMinutes = it },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Button(onClick = { onPickSound() }) {
+                Text("Valitse hälytysääni")
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            val total = totalMinutes.toIntOrNull() ?: 0
+
+            if (total > 0) {
+                Text("Valitse hälytysminuutit:")
+
+                LazyColumn(
+                    modifier = Modifier.height(200.dp)
+                ) {
+                    items((1..total).toList()) { minute ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Minuutti $minute")
+
+                            Checkbox(
+                                checked = selectedMinutes.contains(minute),
+                                onCheckedChange = {
+                                    selectedMinutes =
+                                        if (it) selectedMinutes + minute
+                                        else selectedMinutes - minute
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                Button(
+                    onClick = {
+                        if (total > 0) {
+                            isRunning = true
+                            startTimer(
+                                totalMinutes = total,
+                                alarms = selectedMinutes,
+                                onTick = { remainingTime = it },
+                                onFinish = {
+                                    isRunning = false
+                                    remainingTime = 0L
+                                }
+                            )
+                        }
+                    },
+                    enabled = !isRunning
+                ) {
+                    Text("Käynnistä ajastin")
+                }
+
+                Button(
+                    onClick = {
+                        stopTimer()
+                        isRunning = false
+                        remainingTime = 0L
+                    },
+                    enabled = isRunning
+                ) {
+                    Text("Pysäytä ajastin")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text("Jäljellä: ${remainingTime / 1000} sekuntia")
+        }
+    }
+
+    private fun startTimer(
+        totalMinutes: Int,
+        alarms: Set<Int>,
+        onTick: (Long) -> Unit,
+        onFinish: () -> Unit
+    ) {
+        val totalMillis = totalMinutes * 60 * 1000L
+        val alarmMillis = alarms.map { it * 60 * 1000L }
+
+        timer = object : CountDownTimer(totalMillis, 1000) {
+
+            override fun onTick(millisUntilFinished: Long) {
+                onTick(millisUntilFinished)
+
+                val elapsed = totalMillis - millisUntilFinished
+
+                if (alarmMillis.any { abs(elapsed - it) < 500 }) {
+                    playAlarmForFiveSeconds()
+                }
+            }
+
+            override fun onFinish() {
+                onFinish()
+            }
+        }.start()
+    }
+
+    private fun stopTimer() {
+        timer?.cancel()
+        timer = null
+        mediaPlayer?.stop()
+        mediaPlayer?.release()
+        mediaPlayer = null
+    }
+
+    private fun playAlarmForFiveSeconds() {
+        mediaPlayer?.stop()
+        mediaPlayer?.release()
+
+        val soundToPlay = selectedSoundUri ?: Uri.parse("android.resource://$packageName/${R.raw.alarm}")
+
+        mediaPlayer = MediaPlayer.create(this, soundToPlay)
+        mediaPlayer?.start()
+
+        CoroutineScope(Dispatchers.Main).launch {
+            delay(5000)
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+            mediaPlayer = null
+        }
+    }
+}
