@@ -319,7 +319,6 @@ class MainActivity : ComponentActivity() {
         onFinish: () -> Unit
     ) {
         val totalMillis = totalMinutes * 60 * 1000L
-        val alarmMillis = alarms.map { it * 60 * 1000L }
 
         timer = object : CountDownTimer(totalMillis, 1000) {
 
@@ -328,7 +327,7 @@ class MainActivity : ComponentActivity() {
 
                 val elapsed = totalMillis - millisUntilFinished
 
-                if (alarmMillis.any { abs(elapsed - it) < 500 }) {
+                if (alarms.any { abs(elapsed - (it * 60 * 1000L)) < 500 }) {
                     playAlarmForFiveSeconds()
                 }
             }
