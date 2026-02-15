@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -82,7 +83,9 @@ class MainActivity : ComponentActivity() {
     private fun savePresets(presets: List<TimerPreset>) {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val json = gson.toJson(presets)
-        prefs.edit().putString(PRESETS_KEY, json).apply()
+        prefs.edit {
+            putString(PRESETS_KEY, json)
+        }
     }
 
     private fun loadPresets(): List<TimerPreset> {
@@ -100,7 +103,7 @@ class MainActivity : ComponentActivity() {
     ) {
 
         var timeInput by remember { mutableStateOf("") }
-        var totalMinutes by remember { mutableStateOf(0) }
+        var totalMinutes by remember { mutableIntStateOf(0) }
         var isTimeSet by remember { mutableStateOf(false) }
         var selectedMinutes by remember { mutableStateOf(setOf<Int>()) }
         var remainingTime by remember { mutableLongStateOf(0L) }
