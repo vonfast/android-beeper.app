@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
     fun MultiAlarmTimer(onPickSound: () -> Unit) {
 
         var timeInput by remember { mutableStateOf("") }
-        var totalMinutes by remember { mutableStateOf(0) }
+        var totalMinutes by remember { mutableIntStateOf(0) }
         var isTimeSet by remember { mutableStateOf(false) }
         var selectedMinutes by remember { mutableStateOf(setOf<Int>()) }
         var remainingTime by remember { mutableLongStateOf(0L) }
