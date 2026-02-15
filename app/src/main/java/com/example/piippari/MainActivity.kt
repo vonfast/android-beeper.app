@@ -12,9 +12,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import kotlin.math.abs
@@ -55,98 +58,128 @@ class MainActivity : ComponentActivity() {
     @Composable
     fun MultiAlarmTimer(onPickSound: () -> Unit) {
 
-        var totalMinutes by remember { mutableStateOf("") }
+        var timeInput by remember { mutableStateOf("") }
+        var totalMinutes by remember { mutableStateOf(0) }
+        var isTimeSet by remember { mutableStateOf(false) }
         var selectedMinutes by remember { mutableStateOf(setOf<Int>()) }
-        var remainingTime by remember { mutableStateOf(0L) }
+        var remainingTime by remember { mutableLongStateOf(0L) }
         var isRunning by remember { mutableStateOf(false) }
+        val keyboardController = LocalSoftwareKeyboardController.current
 
         Column(modifier = Modifier.padding(16.dp)) {
+            if (!isTimeSet) {
+                Text("Aseta kokonaisaika (minuuttia)")
 
-            Text("Aseta kokonaisaika (minuuttia)")
+                OutlinedTextField(
+                    value = timeInput,
+                    onValueChange = { timeInput = it.filter { c -> c.isDigit() } },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Kokonaisaika minuutteina") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
 
-            OutlinedTextField(
-                value = totalMinutes,
-                onValueChange = { totalMinutes = it },
-                modifier = Modifier.fillMaxWidth()
-            )
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Spacer(modifier = Modifier.height(12.dp))
+                Button(onClick = {
+                    totalMinutes = timeInput.toIntOrNull() ?: 0
+                    if (totalMinutes > 0) {
+                        isTimeSet = true
+                        keyboardController?.hide()
+                    }
+                }) {
+                    Text("Aseta aika")
+                }
+            } else {
+                Text("Kokonaisaika: $totalMinutes minuuttia")
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Button(onClick = { onPickSound() }) {
-                Text("Valitse hälytysääni")
-            }
+                Button(onClick = { onPickSound() }) {
+                    Text("Valitse hälytysääni")
+                }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            val total = totalMinutes.toIntOrNull() ?: 0
+                if (totalMinutes > 0) {
+                    Text("Valitse hälytysminuutit:")
 
-            if (total > 0) {
-                Text("Valitse hälytysminuutit:")
+                    LazyColumn(
+                        modifier = Modifier.height(200.dp)
+                    ) {
+                        items((1..totalMinutes).toList()) { minute ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Minuutti $minute")
 
-                LazyColumn(
-                    modifier = Modifier.height(200.dp)
-                ) {
-                    items((1..total).toList()) { minute ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Minuutti $minute")
-
-                            Checkbox(
-                                checked = selectedMinutes.contains(minute),
-                                onCheckedChange = {
-                                    selectedMinutes =
-                                        if (it) selectedMinutes + minute
-                                        else selectedMinutes - minute
-                                }
-                            )
+                                Checkbox(
+                                    checked = selectedMinutes.contains(minute),
+                                    onCheckedChange = {
+                                        selectedMinutes =
+                                            if (it) selectedMinutes + minute
+                                            else selectedMinutes - minute
+                                    }
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                Button(
-                    onClick = {
-                        if (total > 0) {
-                            isRunning = true
-                            startTimer(
-                                totalMinutes = total,
-                                alarms = selectedMinutes,
-                                onTick = { remainingTime = it },
-                                onFinish = {
-                                    isRunning = false
-                                    remainingTime = 0L
-                                }
-                            )
-                        }
-                    },
-                    enabled = !isRunning
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    Text("Käynnistä ajastin")
+                    Button(
+                        onClick = {
+                            if (totalMinutes > 0) {
+                                isRunning = true
+                                startTimer(
+                                    totalMinutes = totalMinutes,
+                                    alarms = selectedMinutes,
+                                    onTick = { remainingTime = it },
+                                    onFinish = {
+                                        isRunning = false
+                                        remainingTime = 0L
+                                    }
+                                )
+                            }
+                        },
+                        enabled = !isRunning
+                    ) {
+                        Text("Käynnistä ajastin")
+                    }
+
+                    Button(
+                        onClick = {
+                            stopTimer()
+                            isRunning = false
+                            remainingTime = 0L
+                        },
+                        enabled = isRunning
+                    ) {
+                        Text("Pysäytä ajastin")
+                    }
                 }
 
-                Button(
-                    onClick = {
-                        stopTimer()
-                        isRunning = false
-                        remainingTime = 0L
-                    },
-                    enabled = isRunning
-                ) {
-                    Text("Pysäytä ajastin")
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text("Jäljellä: ${remainingTime / 1000} sekuntia")
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(onClick = {
+                    stopTimer()
+                    isTimeSet = false
+                    timeInput = ""
+                    totalMinutes = 0
+                    selectedMinutes = emptySet()
+                    isRunning = false
+                    remainingTime = 0L
+                }) {
+                    Text("Muuta aikaa")
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text("Jäljellä: ${remainingTime / 1000} sekuntia")
         }
     }
 
