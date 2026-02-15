@@ -1,6 +1,5 @@
 package com.example.piippari
 
-import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -44,8 +43,8 @@ class MainActivity : ComponentActivity() {
     private var mediaPlayer: MediaPlayer? = null
     private var selectedSoundUri: Uri? = null
 
-    private val PREFS_NAME = "TimerPresets"
-    private val PRESETS_KEY = "presets"
+    private val prefsName = "TimerPresets"
+    private val presetsKey = "presets"
     private val gson = Gson()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,16 +81,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun savePresets(presets: List<TimerPreset>) {
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val prefs = getSharedPreferences(prefsName, MODE_PRIVATE)
         val json = gson.toJson(presets)
         prefs.edit {
-            putString(PRESETS_KEY, json)
+            putString(presetsKey, json)
         }
     }
 
     private fun loadPresets(): List<TimerPreset> {
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val json = prefs.getString(PRESETS_KEY, null) ?: return emptyList()
+        val prefs = getSharedPreferences(prefsName, MODE_PRIVATE)
+        val json = prefs.getString(presetsKey, null) ?: return emptyList()
         val type = object : TypeToken<List<TimerPreset>>() {}.type
         return gson.fromJson(json, type)
     }
