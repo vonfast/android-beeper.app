@@ -175,13 +175,17 @@ fun MultiAlarmTimer(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                Button(onClick = { viewModel.resetTimer() }) {
-                    Text("Muuta aikaa")
+            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(horizontalArrangement = Arrangement.Center) {
+                    Button(onClick = { viewModel.resetTimer() }) {
+                        Text("Muuta aikaa")
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Button(onClick = { viewModel.showSaveDialog() }) {
+                        Text("Tallenna asetus")
+                    }
                 }
-                Button(onClick = { viewModel.showSaveDialog() }) {
-                    Text("Tallenna asetus")
-                }
+                Spacer(modifier = Modifier.height(12.dp))
                 Button(onClick = { viewModel.onCloseApp() }) {
                     Text("Sulje")
                 }
