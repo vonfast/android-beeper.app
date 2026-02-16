@@ -1,5 +1,6 @@
 package com.example.piippari
 
+import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -35,7 +36,7 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.*
 import kotlin.math.abs
 
-data class TimerPreset(val name: String, val totalMinutes: Int, val selectedMinutes: Set<Int>)
+data class TimerPreset(val name: String, val totalMinutes: Int, val selectedMinutes: Set<Int>, val soundUri: String?)
 
 class MainActivity : ComponentActivity() {
 
@@ -67,7 +68,9 @@ class MainActivity : ComponentActivity() {
             MultiAlarmTimer(
                 onPickSound = { openSoundPicker(ringtonePickerLauncher) },
                 loadPresets = { loadPresets() },
-                savePresets = { savePresets(it) }
+                savePresets = { savePresets(it) },
+                getSoundUri = { selectedSoundUri },
+                onSetSoundUri = { selectedSoundUri = it }
             )
         }
     }
@@ -82,7 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun savePresets(presets: List<TimerPreset>) {
-        val prefs = getSharedPreferences(prefsName, MODE_PRIVATE)
+        val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val json = gson.toJson(presets)
         prefs.edit {
             putString(presetsKey, json)
@@ -90,7 +93,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadPresets(): List<TimerPreset> {
-        val prefs = getSharedPreferences(prefsName, MODE_PRIVATE)
+        val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
         val json = prefs.getString(presetsKey, null) ?: return emptyList()
         val type = object : TypeToken<List<TimerPreset>>() {}.type
         return gson.fromJson(json, type)
@@ -100,7 +103,9 @@ class MainActivity : ComponentActivity() {
     fun MultiAlarmTimer(
         onPickSound: () -> Unit,
         loadPresets: () -> List<TimerPreset>,
-        savePresets: (List<TimerPreset>) -> Unit
+        savePresets: (List<TimerPreset>) -> Unit,
+        getSoundUri: () -> Uri?,
+        onSetSoundUri: (Uri?) -> Unit
     ) {
 
         var timeInput by remember { mutableStateOf("") }
@@ -221,7 +226,10 @@ class MainActivity : ComponentActivity() {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text("Jäljellä: ${remainingTime / 1000} sekuntia")
+                val minutes = (remainingTime / 1000) / 60
+                val seconds = (remainingTime / 1000) % 60
+                Text("Jäljellä: %02d:%02d".format(minutes, seconds))
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
@@ -256,7 +264,7 @@ class MainActivity : ComponentActivity() {
                 },
                 confirmButton = {
                     Button(onClick = {
-                        val newPreset = TimerPreset(presetName, totalMinutes, selectedMinutes)
+                        val newPreset = TimerPreset(presetName, totalMinutes, selectedMinutes, getSoundUri()?.toString())
                         val updatedPresets = presets + newPreset
                         savePresets(updatedPresets)
                         presets = updatedPresets
@@ -282,13 +290,15 @@ class MainActivity : ComponentActivity() {
                         items(presets) { preset ->
                             ListItem(
                                 headlineContent = { Text(preset.name) },
-                                supportingContent = { Text("${preset.totalMinutes} min, ${preset.selectedMinutes.size} hälytystä") },
+                                supportingContent = { val soundText = if (preset.soundUri != null) " (ääni)" else ""
+                                    Text("${preset.totalMinutes} min, ${preset.selectedMinutes.size} hälytystä$soundText") },
                                 modifier = Modifier.clickable {
                                     totalMinutes = preset.totalMinutes
                                     selectedMinutes = preset.selectedMinutes
                                     timeInput = preset.totalMinutes.toString()
                                     isTimeSet = true
                                     showLoadDialog = false
+                                    onSetSoundUri(preset.soundUri?.toUri())
                                 },
                                 trailingContent = {
                                     IconButton(onClick = {
