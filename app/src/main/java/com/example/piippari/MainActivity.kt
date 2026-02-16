@@ -1,6 +1,7 @@
 package com.example.piippari
 
 import android.app.AlarmManager
+import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
@@ -15,9 +16,6 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -27,7 +25,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.piippari.ui.theme.PiippariTheme
@@ -61,194 +58,286 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
                     Intent().also { intent ->
                         intent.action = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
                         startActivity(intent)
                     }
                 }
-                MultiAlarmTimer(timerViewModel, ringtonePickerLauncher)
+                WorkoutScreen(timerViewModel, ringtonePickerLauncher)
             }
         }
     }
 }
 
 @Composable
-fun MultiAlarmTimer(
+fun WorkoutScreen(
     viewModel: TimerViewModel,
     ringtonePickerLauncher: ActivityResultLauncher<Intent>
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val keyboardController = LocalSoftwareKeyboardController.current
 
-    Column(modifier = Modifier.padding(16.dp)) {
-        if (!uiState.isTimeSet) {
-            Text("Aseta kokonaisaika (minuuttia)")
-
-            OutlinedTextField(
-                value = uiState.timeInput,
-                onValueChange = { viewModel.setTimeInput(it) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Kokonaisaika minuutteina") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                Button(onClick = {
-                    viewModel.setTotalMinutes()
-                    keyboardController?.hide()
-                }) {
-                    Text("Aseta aika")
-                }
-                Button(onClick = { viewModel.showLoadDialog() }) {
-                    Text("Lataa asetus")
-                }
-            }
-
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (!uiState.isWorkoutDefined) {
+            WorkoutDefinition(viewModel)
+        } else if (uiState.isRunning) {
+            WorkoutInProgress(uiState, viewModel)
+        } else if (uiState.isFinished) {
+            WorkoutSummary(uiState, viewModel)
         } else {
-            Text("Kokonaisaika: ${uiState.totalMinutes} minuuttia")
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Button(onClick = { 
-                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Valitse hälytysääni")
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uiState.selectedSoundUri)
-                ringtonePickerLauncher.launch(intent)
-            }) {
-                Text("Valitse hälytysääni")
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (uiState.totalMinutes > 0) {
-                Text("Valitse hälytysminuutit:")
-
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 150.dp),
-                    modifier = Modifier.height(200.dp)
-                ) {
-                    items((1..uiState.totalMinutes).toList()) { minute ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = uiState.selectedMinutes.contains(minute),
-                                onCheckedChange = { isChecked ->
-                                    viewModel.setSelectedMinutes(minute, isChecked)
-                                }
-                            )
-                            Text("Minuutti $minute")
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                Button(
-                    onClick = { viewModel.startTimer() },
-                    enabled = !uiState.isRunning
-                ) {
-                    Text("Käynnistä ajastin")
-                }
-
-                Button(
-                    onClick = { viewModel.stopTimer() },
-                    enabled = uiState.isRunning
-                ) {
-                    Text("Pysäytä ajastin")
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            val minutes = (uiState.remainingTime / 1000) / 60
-            val seconds = (uiState.remainingTime / 1000) % 60
-            Text("Jäljellä: %02d:%02d".format(minutes, seconds))
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(horizontalArrangement = Arrangement.Center) {
-                    Button(onClick = { viewModel.resetTimer() }) {
-                        Text("Muuta aikaa")
-                    }
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Button(onClick = { viewModel.showSaveDialog() }) {
-                        Text("Tallenna asetus")
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = { viewModel.onCloseApp() }) {
-                    Text("Sulje")
-                }
-            }
+            WorkoutReady(uiState, viewModel, ringtonePickerLauncher)
         }
     }
 
     if (uiState.showSaveDialog) {
-        var presetName by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { viewModel.hideSaveDialog() },
-            title = { Text("Tallenna asetus") },
-            text = {
-                OutlinedTextField(
-                    value = presetName,
-                    onValueChange = { presetName = it },
-                    label = { Text("Asetuksen nimi") })
-            },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.savePreset(presetName)
-                }) {
-                    Text("Tallenna")
-                }
-            },
-            dismissButton = {
-                Button(onClick = { viewModel.hideSaveDialog() }) {
-                    Text("Peruuta")
-                }
-            }
-        )
+        SavePresetDialog(viewModel)
     }
 
     if (uiState.showLoadDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.hideLoadDialog() },
-            title = { Text("Lataa asetus") },
-            text = {
-                LazyColumn {
-                    items(uiState.presets) { preset ->
-                        ListItem(
-                            headlineContent = { Text(preset.name) },
-                            supportingContent = { val soundText = if (preset.soundUri != null) " (ääni)" else ""
-                                Text("${preset.totalMinutes} min, ${preset.selectedMinutes.size} hälytystä$soundText") },
-                            modifier = Modifier.clickable {
-                                viewModel.loadPreset(preset)
-                            },
-                            trailingContent = {
-                                IconButton(onClick = {
-                                    viewModel.deletePreset(preset)
-                                }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Poista asetus")
-                                }
-                            }
-                        )
-                    }
+        LoadPresetDialog(viewModel)
+    }
+}
+
+@Composable
+fun WorkoutDefinition(viewModel: TimerViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    when (uiState.currentInputStep) {
+        0 -> TimeInputStep(uiState, "Lämmittely", uiState.warmupMinutesInput, { viewModel.setWarmupMinutesInput(it) }, uiState.warmupSecondsInput, { viewModel.setWarmupSecondsInput(it) }, { viewModel.nextInputStep() })
+        1 -> TimeInputStep(uiState, "Intervalli 1", uiState.interval1MinutesInput, { viewModel.setInterval1MinutesInput(it) }, uiState.interval1SecondsInput, { viewModel.setInterval1SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
+        2 -> TimeInputStep(uiState, "Intervalli 2", uiState.interval2MinutesInput, { viewModel.setInterval2MinutesInput(it) }, uiState.interval2SecondsInput, { viewModel.setInterval2SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
+        3 -> RoundsInputStep(uiState, "Kierrokset", uiState.roundsInput, { viewModel.setRoundsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
+        4 -> TimeInputStep(uiState, "Jäähdyttely", uiState.cooldownMinutesInput, { viewModel.setCooldownMinutesInput(it) }, uiState.cooldownSecondsInput, { viewModel.setCooldownSecondsInput(it) }, { viewModel.confirmWorkout() }, { viewModel.previousInputStep() })
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+    Button(onClick = { viewModel.showLoadDialog() }) {
+        Text("Lataa harjoitus")
+    }
+}
+
+@Composable
+fun TimeInputStep(
+    uiState: TimerUiState,
+    label: String, 
+    minutesValue: String, 
+    onMinutesChange: (String) -> Unit, 
+    secondsValue: String, 
+    onSecondsChange: (String) -> Unit, 
+    onNext: () -> Unit, 
+    onBack: (() -> Unit)? = null
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = minutesValue,
+                onValueChange = onMinutesChange,
+                label = { Text("Min") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(100.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(":")
+            Spacer(modifier = Modifier.width(8.dp))
+            OutlinedTextField(
+                value = secondsValue,
+                onValueChange = onSecondsChange,
+                label = { Text("Sek") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(100.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Row {
+            onBack?.let {
+                Button(onClick = it) {
+                    Text("Takaisin")
                 }
-            },
-            confirmButton = {
-                Button(onClick = { viewModel.hideLoadDialog() }) {
-                    Text("Sulje")
+                Spacer(modifier = Modifier.width(16.dp))
+            }
+            Button(onClick = onNext) {
+                Text(if (uiState.currentInputStep < 4) "Seuraava" else "Vahvista")
+            }
+        }
+    }
+}
+
+@Composable
+fun RoundsInputStep(uiState: TimerUiState, label: String, value: String, onValueChange: (String) -> Unit, onNext: () -> Unit, onBack: (() -> Unit)? = null) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Row {
+            onBack?.let {
+                Button(onClick = it) {
+                    Text("Takaisin")
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+            }
+            Button(onClick = onNext) {
+                Text("Seuraava")
+            }
+        }
+    }
+}
+
+@Composable
+fun WorkoutReady(
+    uiState: TimerUiState,
+    viewModel: TimerViewModel,
+    ringtonePickerLauncher: ActivityResultLauncher<Intent>
+) {
+    fun formatTime(timeInSeconds: Int) = "%d min %d sek".format(timeInSeconds / 60, timeInSeconds % 60)
+
+    Text("Harjoitus valmiina", style = MaterialTheme.typography.headlineMedium)
+    Spacer(modifier = Modifier.height(16.dp))
+    Text("Lämmittely: ${formatTime(uiState.warmupInSeconds)}")
+    Text("Intervalli 1: ${formatTime(uiState.interval1InSeconds)}")
+    Text("Intervalli 2: ${formatTime(uiState.interval2InSeconds)}")
+    Text("Kierrokset: ${uiState.rounds}")
+    Text("Jäähdyttely: ${formatTime(uiState.cooldownInSeconds)}")
+    Spacer(modifier = Modifier.height(16.dp))
+    val totalMinutes = uiState.totalWorkoutTime / 1000 / 60
+    val totalSeconds = (uiState.totalWorkoutTime / 1000) % 60
+    Text("Kokonaisaika: $totalMinutes min $totalSeconds sek", style = MaterialTheme.typography.bodyLarge)
+    Spacer(modifier = Modifier.height(32.dp))
+
+    Button(onClick = { viewModel.startWorkout() }) {
+        Text("Käynnistä harjoitus")
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+    Button(onClick = { 
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Valitse hälytysääni")
+        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+        intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uiState.selectedSoundUri)
+        ringtonePickerLauncher.launch(intent)
+    }) {
+        Text("Valitse hälytysääni")
+    }
+    
+    Spacer(modifier = Modifier.height(16.dp))
+    Button(onClick = { viewModel.showSaveDialog() }) {
+        Text("Tallenna harjoitus")
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+    Button(onClick = { viewModel.resetWorkout() }) {
+        Text("Muuta harjoitusta")
+    }
+}
+
+@Composable
+fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
+    Text(uiState.currentPhaseName, style = MaterialTheme.typography.headlineMedium)
+    Spacer(modifier = Modifier.height(16.dp))
+    val phaseMinutes = (uiState.remainingTimeInPhase / 1000) / 60
+    val phaseSeconds = (uiState.remainingTimeInPhase / 1000) % 60
+    Text("Vaihetta jäljellä: %02d:%02d".format(phaseMinutes, phaseSeconds), style = MaterialTheme.typography.headlineLarge)
+    Spacer(modifier = Modifier.height(16.dp))
+    val totalMinutes = (uiState.remainingTotalTime / 1000) / 60
+    val totalSeconds = (uiState.remainingTotalTime / 1000) % 60
+    Text("Kokonaisaikaa jäljellä: %02d:%02d".format(totalMinutes, totalSeconds))
+    Spacer(modifier = Modifier.height(32.dp))
+    Button(onClick = { viewModel.stopWorkout() }) {
+        Text("Pysäytä")
+    }
+}
+
+@Composable
+fun WorkoutSummary(uiState: TimerUiState, viewModel: TimerViewModel) {
+    Text("Harjoitus valmis!", style = MaterialTheme.typography.headlineLarge)
+    Spacer(modifier = Modifier.height(16.dp))
+    Text("Hienoa työtä!")
+    Spacer(modifier = Modifier.height(32.dp))
+    Button(onClick = { viewModel.resetWorkout() }) {
+        Text("Uusi harjoitus")
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+    Button(onClick = { viewModel.showSaveDialog() }) {
+        Text("Tallenna harjoitus")
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+    Button(onClick = { viewModel.onCloseApp() }) {
+        Text("Sulje")
+    }
+}
+
+@Composable
+fun SavePresetDialog(viewModel: TimerViewModel) {
+    var presetName by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { viewModel.hideSaveDialog() },
+        title = { Text("Tallenna harjoitus") },
+        text = {
+            OutlinedTextField(
+                value = presetName,
+                onValueChange = { presetName = it },
+                label = { Text("Harjoituksen nimi") })
+        },
+        confirmButton = {
+            Button(onClick = {
+                viewModel.savePreset(presetName)
+            }) {
+                Text("Tallenna")
+            }
+        },
+        dismissButton = {
+            Button(onClick = { viewModel.hideSaveDialog() }) {
+                Text("Peruuta")
+            }
+        }
+    )
+}
+
+@Composable
+fun LoadPresetDialog(viewModel: TimerViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
+    fun formatTime(timeInSeconds: Int) = "%d min %d sek".format(timeInSeconds / 60, timeInSeconds % 60)
+
+    AlertDialog(
+        onDismissRequest = { viewModel.hideLoadDialog() },
+        title = { Text("Lataa harjoitus") },
+        text = {
+            LazyColumn {
+                items(uiState.presets) { preset ->
+                    ListItem(
+                        headlineContent = { Text(preset.name) },
+                        supportingContent = {
+                            Text("Lämmittely: ${formatTime(preset.warmupInSeconds)}, Intervalli 1: ${formatTime(preset.interval1InSeconds)}, Intervalli 2: ${formatTime(preset.interval2InSeconds)}, Kierrokset: ${preset.rounds}, Jäähdyttely: ${formatTime(preset.cooldownInSeconds)}")
+                        },
+                        modifier = Modifier.clickable {
+                            viewModel.loadPreset(preset)
+                        },
+                        trailingContent = {
+                            IconButton(onClick = {
+                                viewModel.deletePreset(preset)
+                            }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
+                            }
+                        }
+                    )
                 }
             }
-        )
-    }
+        },
+        confirmButton = {
+            Button(onClick = { viewModel.hideLoadDialog() }) {
+                Text("Sulje")
+            }
+        }
+    )
 }
