@@ -1,6 +1,7 @@
 package com.example.piippari
 
 import android.app.AlarmManager
+import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
@@ -13,33 +14,14 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +29,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
+import java.text.SimpleDateFormat
+import java.util.*
 
 class MainActivity : ComponentActivity() {
 
@@ -76,7 +60,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
                     Intent().also { intent ->
                         intent.action = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
@@ -120,27 +104,39 @@ fun WorkoutScreen(
     if (uiState.showLoadDialog) {
         LoadPresetDialog(viewModel)
     }
+
+    if (uiState.showHistoryDialog) {
+        HistoryDialog(viewModel)
+    }
+
+    if (uiState.showLogWorkoutDialog) {
+        LogWorkoutDialog(viewModel)
+    }
 }
 
 @Composable
 fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
     when (uiState.currentInputStep) {
-        0 -> TimeInputStep(uiState, "Lämmittely", uiState.warmupMinutesInput, { viewModel.setWarmupMinutesInput(it) }, uiState.warmupSecondsInput, { viewModel.setWarmupSecondsInput(it) }, { viewModel.nextInputStep() })
-        1 -> TimeInputStep(uiState, "Intervalli 1", uiState.interval1MinutesInput, { viewModel.setInterval1MinutesInput(it) }, uiState.interval1SecondsInput, { viewModel.setInterval1SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
-        2 -> TimeInputStep(uiState, "Intervalli 2", uiState.interval2MinutesInput, { viewModel.setInterval2MinutesInput(it) }, uiState.interval2SecondsInput, { viewModel.setInterval2SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
-        3 -> RoundsInputStep("Kierrokset", uiState.roundsInput, { viewModel.setRoundsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
-        4 -> TimeInputStep(uiState, "Jäähdyttely", uiState.cooldownMinutesInput, { viewModel.setCooldownMinutesInput(it) }, uiState.cooldownSecondsInput, { viewModel.setCooldownSecondsInput(it) }, { viewModel.confirmWorkout() }, { viewModel.previousInputStep() })
+        0 -> TimeInputStep(uiState.currentInputStep, "Lämmittely", uiState.warmupMinutesInput, { viewModel.setWarmupMinutesInput(it) }, uiState.warmupSecondsInput, { viewModel.setWarmupSecondsInput(it) }, { viewModel.nextInputStep() })
+        1 -> TimeInputStep(uiState.currentInputStep, "Intervalli 1", uiState.interval1MinutesInput, { viewModel.setInterval1MinutesInput(it) }, uiState.interval1SecondsInput, { viewModel.setInterval1SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
+        2 -> TimeInputStep(uiState.currentInputStep, "Intervalli 2", uiState.interval2MinutesInput, { viewModel.setInterval2MinutesInput(it) }, uiState.interval2SecondsInput, { viewModel.setInterval2SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
+        3 -> RoundsInputStep(uiState.currentInputStep, "Kierrokset", uiState.roundsInput, { viewModel.setRoundsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
+        4 -> TimeInputStep(uiState.currentInputStep, "Jäähdyttely", uiState.cooldownMinutesInput, { viewModel.setCooldownMinutesInput(it) }, uiState.cooldownSecondsInput, { viewModel.setCooldownSecondsInput(it) }, { viewModel.confirmWorkout() }, { viewModel.previousInputStep() })
     }
 
     Spacer(modifier = Modifier.height(16.dp))
     Button(onClick = { viewModel.showLoadDialog() }) {
         Text("Lataa harjoitus")
     }
+    Spacer(modifier = Modifier.height(16.dp))
+    Button(onClick = { viewModel.showHistoryDialog() }) {
+        Text("Historia")
+    }
 }
 
 @Composable
 fun TimeInputStep(
-    uiState: TimerUiState,
+    currentInputStep: Int,
     label: String, 
     minutesValue: String, 
     onMinutesChange: (String) -> Unit, 
@@ -179,14 +175,14 @@ fun TimeInputStep(
                 Spacer(modifier = Modifier.width(16.dp))
             }
             Button(onClick = onNext) {
-                Text(if (uiState.currentInputStep < 4) "Seuraava" else "Vahvista")
+                Text(if (currentInputStep < 4) "Seuraava" else "Vahvista")
             }
         }
     }
 }
 
 @Composable
-fun RoundsInputStep(label: String, value: String, onValueChange: (String) -> Unit, onNext: () -> Unit, onBack: (() -> Unit)? = null) {
+fun RoundsInputStep(currentInputStep: Int, label: String, value: String, onValueChange: (String) -> Unit, onNext: () -> Unit, onBack: (() -> Unit)? = null) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label)
         OutlinedTextField(
@@ -203,11 +199,12 @@ fun RoundsInputStep(label: String, value: String, onValueChange: (String) -> Uni
                 Spacer(modifier = Modifier.width(16.dp))
             }
             Button(onClick = onNext) {
-                Text("Seuraava")
+                Text(if (currentInputStep < 4) "Seuraava" else "Vahvista")
             }
         }
     }
 }
+
 
 @Composable
 fun WorkoutReady(
@@ -353,6 +350,54 @@ fun LoadPresetDialog(viewModel: TimerViewModel) {
         confirmButton = {
             Button(onClick = { viewModel.hideLoadDialog() }) {
                 Text("Sulje")
+            }
+        }
+    )
+}
+
+@Composable
+fun HistoryDialog(viewModel: TimerViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
+    fun formatTimestamp(timestamp: Long): String {
+        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+        return sdf.format(Date(timestamp))
+    }
+
+    AlertDialog(
+        onDismissRequest = { viewModel.hideHistoryDialog() },
+        title = { Text("Harjoitushistoria") },
+        text = {
+            LazyColumn {
+                items(uiState.history) { log ->
+                    ListItem(
+                        headlineContent = { Text(formatTimestamp(log.timestamp)) },
+                        supportingContent = { Text("Kesto: ${log.totalDuration / 60} min ${log.totalDuration % 60} sek") }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { viewModel.hideHistoryDialog() }) {
+                Text("Sulje")
+            }
+        }
+    )
+}
+
+@Composable
+fun LogWorkoutDialog(viewModel: TimerViewModel) {
+    AlertDialog(
+        onDismissRequest = { viewModel.logWorkoutConfirmation(false) },
+        title = { Text("Tallenna harjoitus") },
+        text = { Text("Haluatko tallentaa suoritetun harjoituksen historiaan?") },
+        confirmButton = {
+            Button(onClick = { viewModel.logWorkoutConfirmation(true) }) {
+                Text("Tallenna")
+            }
+        },
+        dismissButton = {
+            Button(onClick = { viewModel.logWorkoutConfirmation(false) }) {
+                Text("Älä tallenna")
             }
         }
     )
