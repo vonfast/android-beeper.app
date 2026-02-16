@@ -1,29 +1,28 @@
 package com.example.piippari
 
+import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
 import android.content.Context
-import android.media.MediaPlayer
+import android.content.Intent
 import android.net.Uri
 import android.os.CountDownTimer
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlin.math.abs
+import java.util.concurrent.TimeUnit
 
 data class TimerPreset(val name: String, val totalMinutes: Int, val selectedMinutes: Set<Int>, val soundUri: String?)
 
 class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
-    private var timer: CountDownTimer? = null
-    private var mediaPlayer: MediaPlayer? = null
+    private var uiUpdateTimer: CountDownTimer? = null
+    private val alarmManager = application.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
     private val prefsName = "TimerPresets"
     private val presetsKey = "presets"
@@ -63,17 +62,27 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     fun startTimer() {
         if (_uiState.value.totalMinutes > 0) {
             _uiState.value = _uiState.value.copy(isRunning = true)
-            val totalMillis = _uiState.value.totalMinutes * 60 * 1000L
-            val alarmMillis = _uiState.value.selectedMinutes.map { it * 60 * 1000L }
+            val totalMillis = TimeUnit.MINUTES.toMillis(_uiState.value.totalMinutes.toLong())
 
-            timer = object : CountDownTimer(totalMillis, 1000) {
+            // Schedule alarms with AlarmManager
+            _uiState.value.selectedMinutes.forEach { minute ->
+                val alarmTime = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(minute.toLong())
+                val intent = Intent(getApplication(), AlarmReceiver::class.java).apply {
+                    putExtra("SOUND_URI", _uiState.value.selectedSoundUri?.toString())
+                }
+                val pendingIntent = PendingIntent.getBroadcast(
+                    getApplication(),
+                    minute, // Use minute as a unique request code
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarmTime, pendingIntent)
+            }
+
+            // Start a separate timer for UI updates
+            uiUpdateTimer = object : CountDownTimer(totalMillis, 1000) {
                 override fun onTick(millisUntilFinished: Long) {
                     _uiState.value = _uiState.value.copy(remainingTime = millisUntilFinished)
-
-                    val elapsed = totalMillis - millisUntilFinished
-                    if (alarmMillis.any { abs(elapsed - it) < 500 }) {
-                        playAlarmForFiveSeconds()
-                    }
                 }
 
                 override fun onFinish() {
@@ -87,11 +96,21 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopTimer() {
-        timer?.cancel()
-        timer = null
-        mediaPlayer?.stop()
-        mediaPlayer?.release()
-        mediaPlayer = null
+        uiUpdateTimer?.cancel()
+        uiUpdateTimer = null
+
+        // Cancel all scheduled alarms
+        _uiState.value.selectedMinutes.forEach { minute ->
+            val intent = Intent(getApplication(), AlarmReceiver::class.java)
+            val pendingIntent = PendingIntent.getBroadcast(
+                getApplication(),
+                minute,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarmManager.cancel(pendingIntent)
+        }
+
         _uiState.value = _uiState.value.copy(
             isRunning = false,
             remainingTime = 0L
@@ -154,23 +173,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSelectedSoundUri(uri: Uri?) {
         _uiState.value = _uiState.value.copy(selectedSoundUri = uri)
-    }
-
-    private fun playAlarmForFiveSeconds() {
-        mediaPlayer?.stop()
-        mediaPlayer?.release()
-
-        val soundToPlay = _uiState.value.selectedSoundUri ?: "android.resource://${getApplication<Application>().packageName}/${R.raw.beep}".toUri()
-
-        mediaPlayer = MediaPlayer.create(getApplication(), soundToPlay)
-        mediaPlayer?.start()
-
-        viewModelScope.launch {
-            delay(5000)
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-            mediaPlayer = null
-        }
     }
 
     private fun savePresetsToPrefs(presets: List<TimerPreset>) {
