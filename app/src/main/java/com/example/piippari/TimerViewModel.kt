@@ -127,7 +127,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             scheduleAlarm(accumulatedTime, alarmRequestCode++)
         }
 
-        for (i in 1.._uiState.value.rounds) {
+        for (_ in 1.._uiState.value.rounds) {
             if (_uiState.value.interval1InSeconds > 0) {
                 accumulatedTime += TimeUnit.SECONDS.toMillis(_uiState.value.interval1InSeconds.toLong())
                 scheduleAlarm(accumulatedTime, alarmRequestCode++)
@@ -140,7 +140,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
         if (_uiState.value.cooldownInSeconds > 0) {
             accumulatedTime += TimeUnit.SECONDS.toMillis(_uiState.value.cooldownInSeconds.toLong())
-            scheduleAlarm(accumulatedTime, alarmRequestCode++)
+            scheduleAlarm(accumulatedTime, alarmRequestCode)
         }
         
         _uiState.value = _uiState.value.copy(totalWorkoutTime = accumulatedTime)
@@ -208,8 +208,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         uiUpdateTimer?.cancel()
         uiUpdateTimer = null
 
+        val intent = Intent(getApplication(), AlarmReceiver::class.java)
         for (i in 0..(_uiState.value.rounds * 2 + 2)) {
-             val intent = Intent(getApplication(), AlarmReceiver::class.java)
             val pendingIntent = PendingIntent.getBroadcast(
                 getApplication(),
                 i,
