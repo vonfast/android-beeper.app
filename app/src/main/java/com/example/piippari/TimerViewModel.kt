@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 data class WorkoutPreset(val name: String, val warmupInSeconds: Int, val interval1InSeconds: Int, val interval2InSeconds: Int, val rounds: Int, val cooldownInSeconds: Int, val soundUri: String?)
+data class WorkoutLog(val timestamp: Long, val totalDuration: Int)
 
 class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -31,6 +32,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefsName = "TimerPresets"
     private val presetsKey = "presets"
+    private val historyKey = "history"
     private val gson = Gson()
 
     private val _uiState = MutableStateFlow(TimerUiState())
@@ -41,6 +43,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         loadPresets()
+        loadHistory()
     }
 
     fun onCloseApp() {
@@ -151,6 +154,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             override fun onFinish() {
+                logWorkout()
                 _uiState.value = _uiState.value.copy(isRunning = false, isFinished = true, remainingTotalTime = 0L, currentPhaseName = "Valmis!", remainingTimeInPhase = 0L)
             }
         }.start()
@@ -226,6 +230,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         stopWorkout()
         _uiState.value = TimerUiState()
         loadPresets()
+        loadHistory()
     }
     
     fun showSaveDialog() {
@@ -242,6 +247,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun hideLoadDialog() {
         _uiState.value = _uiState.value.copy(showLoadDialog = false)
+    }
+    
+    fun showHistoryDialog() {
+        _uiState.value = _uiState.value.copy(showHistoryDialog = true)
+    }
+
+    fun hideHistoryDialog() {
+        _uiState.value = _uiState.value.copy(showHistoryDialog = false)
     }
 
     fun savePreset(presetName: String) {
@@ -314,6 +327,29 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         val presets: List<WorkoutPreset> = gson.fromJson(json, type) ?: emptyList()
         _uiState.value = _uiState.value.copy(presets = presets)
     }
+
+    private fun logWorkout() {
+        val newLog = WorkoutLog(System.currentTimeMillis(), (_uiState.value.totalWorkoutTime / 1000).toInt())
+        val updatedHistory = _uiState.value.history + newLog
+        _uiState.value = _uiState.value.copy(history = updatedHistory)
+        saveHistory()
+    }
+
+    private fun saveHistory() {
+        val prefs = getApplication<Application>().getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val json = gson.toJson(_uiState.value.history)
+        prefs.edit {
+            putString(historyKey, json)
+        }
+    }
+
+    private fun loadHistory() {
+        val prefs = getApplication<Application>().getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        val json = prefs.getString(historyKey, null) ?: return
+        val type = object : TypeToken<List<WorkoutLog>>() {}.type
+        val history: List<WorkoutLog> = gson.fromJson(json, type) ?: emptyList()
+        _uiState.value = _uiState.value.copy(history = history)
+    }
 }
 
 data class TimerUiState(
@@ -343,7 +379,9 @@ data class TimerUiState(
 
     val isRunning: Boolean = false,
     val presets: List<WorkoutPreset> = emptyList(),
+    val history: List<WorkoutLog> = emptyList(),
     val showSaveDialog: Boolean = false,
     val showLoadDialog: Boolean = false,
+    val showHistoryDialog: Boolean = false,
     val selectedSoundUri: Uri? = null
 )
