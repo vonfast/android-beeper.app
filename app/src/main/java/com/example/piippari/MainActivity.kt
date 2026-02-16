@@ -34,7 +34,8 @@ import androidx.core.content.IntentCompat
 import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
 import android.annotation.SuppressLint
 
 /**
