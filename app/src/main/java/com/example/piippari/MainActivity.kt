@@ -35,7 +35,6 @@ import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.Locale.getDefault
 
 /**
@@ -836,3 +835,4 @@ fun LogWorkoutDialog(viewModel: TimerViewModel) {
         }
     )
 }
+
