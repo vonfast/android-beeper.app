@@ -1,6 +1,6 @@
-package com.example.piippari
-
 @file:Suppress("RedundantQualifierName")
+
+package com.example.piippari
 
 import android.app.Activity.RESULT_OK
 import android.app.AlarmManager
