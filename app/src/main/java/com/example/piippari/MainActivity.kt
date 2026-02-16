@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PiippariTheme {
-                val context = LocalContext.current
+                LocalContext.current
 
                 LaunchedEffect(Unit) {
                     timerViewModel.closeAppEvent.collectLatest {
