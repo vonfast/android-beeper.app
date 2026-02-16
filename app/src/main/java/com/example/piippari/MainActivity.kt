@@ -54,6 +54,7 @@ object TimeFormatter {
      * Muotoilee aikaleiman muotoon "dd.MM.yyyy HH:mm"
      */
     @SuppressLint("SimpleDateFormat")
+    @Suppress("RemoveRedundantQualifierName")
     fun formatTimestamp(timestamp: Long): String {
         val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
         return sdf.format(Date(timestamp))
@@ -135,7 +136,7 @@ fun RequestExactAlarmPermission(
 ) {
     val context = LocalContext.current
 
-    LaunchedEffect(context, alreadyRequested) {
+    LaunchedEffect(alreadyRequested) {
         val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
