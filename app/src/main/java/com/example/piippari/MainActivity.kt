@@ -349,7 +349,7 @@ class MainActivity : ComponentActivity() {
         mediaPlayer?.stop()
         mediaPlayer?.release()
 
-        val soundToPlay = selectedSoundUri ?: "android.resource://$packageName/${R.raw.alarm}".toUri()
+        val soundToPlay = selectedSoundUri ?: "android.resource://$packageName/${R.raw.beep}".toUri()
 
         mediaPlayer = MediaPlayer.create(this, soundToPlay)
         mediaPlayer?.start()
