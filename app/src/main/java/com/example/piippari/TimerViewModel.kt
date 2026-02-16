@@ -194,6 +194,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+
     private fun scheduleAlarm(triggerAtMillis: Long, requestCode: Int) {
         val intent = Intent(getApplication(), AlarmReceiver::class.java).apply {
             putExtra("SOUND_URI", _uiState.value.selectedSoundUri?.toString())
@@ -270,6 +271,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             presetName = _uiState.value.loadedPresetName
         )
         val updatedHistory = _uiState.value.history + newLog
+        _uiState.value = _uiState.value.copy(history = updatedHistory)
+        saveHistory()
+    }
+
+    fun deleteHistoryLog(log: WorkoutLog) {
+        val updatedHistory = _uiState.value.history.filterNot { it.timestamp == log.timestamp }
         _uiState.value = _uiState.value.copy(history = updatedHistory)
         saveHistory()
     }
