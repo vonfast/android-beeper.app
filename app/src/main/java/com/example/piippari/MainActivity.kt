@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
 /**
  * Komponentti tarkan hälytyksen luvan pyytämiseen
  */
+@Suppress("UNUSED_VARIABLE")
 @Composable
 fun RequestExactAlarmPermission(
     alreadyRequested: Boolean,
