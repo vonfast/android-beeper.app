@@ -110,7 +110,7 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         0 -> TimeInputStep(uiState, "Lämmittely", uiState.warmupMinutesInput, { viewModel.setWarmupMinutesInput(it) }, uiState.warmupSecondsInput, { viewModel.setWarmupSecondsInput(it) }, { viewModel.nextInputStep() })
         1 -> TimeInputStep(uiState, "Intervalli 1", uiState.interval1MinutesInput, { viewModel.setInterval1MinutesInput(it) }, uiState.interval1SecondsInput, { viewModel.setInterval1SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
         2 -> TimeInputStep(uiState, "Intervalli 2", uiState.interval2MinutesInput, { viewModel.setInterval2MinutesInput(it) }, uiState.interval2SecondsInput, { viewModel.setInterval2SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
-        3 -> RoundsInputStep(uiState, "Kierrokset", uiState.roundsInput, { viewModel.setRoundsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
+        3 -> RoundsInputStep("Kierrokset", uiState.roundsInput, { viewModel.setRoundsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
         4 -> TimeInputStep(uiState, "Jäähdyttely", uiState.cooldownMinutesInput, { viewModel.setCooldownMinutesInput(it) }, uiState.cooldownSecondsInput, { viewModel.setCooldownSecondsInput(it) }, { viewModel.confirmWorkout() }, { viewModel.previousInputStep() })
     }
 
@@ -168,7 +168,7 @@ fun TimeInputStep(
 }
 
 @Composable
-fun RoundsInputStep(uiState: TimerUiState, label: String, value: String, onValueChange: (String) -> Unit, onNext: () -> Unit, onBack: (() -> Unit)? = null) {
+fun RoundsInputStep(label: String, value: String, onValueChange: (String) -> Unit, onNext: () -> Unit, onBack: (() -> Unit)? = null) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label)
         OutlinedTextField(
