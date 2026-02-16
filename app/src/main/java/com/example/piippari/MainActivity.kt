@@ -35,7 +35,7 @@ import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.*
-import java.util.Locale.getDefault
+import android.annotation.SuppressLint
 
 /**
  * Yhteinen apuobjekti ajanmuotoiluun
@@ -52,8 +52,9 @@ object TimeFormatter {
     /**
      * Muotoilee aikaleiman muotoon "dd.MM.yyyy HH:mm"
      */
+    @SuppressLint("SimpleDateFormat")
     fun formatTimestamp(timestamp: Long): String {
-        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", getDefault())
+        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
         return sdf.format(Date(timestamp))
     }
 
@@ -133,7 +134,7 @@ fun RequestExactAlarmPermission(
 ) {
     val context = LocalContext.current
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(context, alreadyRequested) {
         val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
