@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.Locale.getDefault
 
 /**
  * Yhteinen apuobjekti ajanmuotoiluun
@@ -52,9 +53,8 @@ object TimeFormatter {
     /**
      * Muotoilee aikaleiman muotoon "dd.MM.yyyy HH:mm"
      */
-    @Suppress("RemoveRedundantQualifierName")
     fun formatTimestamp(timestamp: Long): String {
-        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", getDefault())
         return sdf.format(Date(timestamp))
     }
 
