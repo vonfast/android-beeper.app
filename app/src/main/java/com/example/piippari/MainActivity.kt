@@ -1,6 +1,5 @@
 package com.example.piippari
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlarmManager
 import android.content.Context.ALARM_SERVICE
@@ -53,7 +52,6 @@ object TimeFormatter {
     /**
      * Muotoilee aikaleiman muotoon "dd.MM.yyyy HH:mm"
      */
-    @SuppressLint("SimpleDateFormat")
     @Suppress("RemoveRedundantQualifierName")
     fun formatTimestamp(timestamp: Long): String {
         val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
