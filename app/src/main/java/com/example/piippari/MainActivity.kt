@@ -1,6 +1,7 @@
 package com.example.piippari
 
 import android.app.Activity
+import android.app.Activity.RESULT_OK
 import android.app.AlarmManager
 import android.content.Context.ALARM_SERVICE
 import android.content.Intent
@@ -84,7 +85,7 @@ class MainActivity : ComponentActivity() {
     private val ringtonePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
+        if (result.resultCode == RESULT_OK) {
             result.data?.let { data ->
                 val uri = IntentCompat.getParcelableExtra(
                     data,
@@ -835,4 +836,3 @@ fun LogWorkoutDialog(viewModel: TimerViewModel) {
         }
     )
 }
-
