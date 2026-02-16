@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.piippari.ui.theme.PiippariTheme
+import kotlinx.coroutines.flow.collectLatest
 
 class MainActivity : ComponentActivity() {
 
@@ -54,6 +55,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             PiippariTheme {
                 val context = LocalContext.current
+                LaunchedEffect(Unit) {
+                    timerViewModel.closeAppEvent.collectLatest {
+                        finish()
+                    }
+                }
+
                 val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
                     Intent().also { intent ->
@@ -174,6 +181,9 @@ fun MultiAlarmTimer(
                 }
                 Button(onClick = { viewModel.showSaveDialog() }) {
                     Text("Tallenna asetus")
+                }
+                Button(onClick = { viewModel.onCloseApp() }) {
+                    Text("Sulje")
                 }
             }
         }

@@ -11,11 +11,15 @@ import android.os.CountDownTimer
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 data class TimerPreset(val name: String, val totalMinutes: Int, val selectedMinutes: Set<Int>, val soundUri: String?)
@@ -32,8 +36,17 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(TimerUiState())
     val uiState: StateFlow<TimerUiState> = _uiState.asStateFlow()
 
+    private val _closeAppEvent = MutableSharedFlow<Unit>()
+    val closeAppEvent = _closeAppEvent.asSharedFlow()
+
     init {
         loadPresets()
+    }
+
+    fun onCloseApp() {
+        viewModelScope.launch {
+            _closeAppEvent.emit(Unit)
+        }
     }
 
     fun setTimeInput(timeInput: String) {
