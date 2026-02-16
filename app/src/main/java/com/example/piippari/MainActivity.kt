@@ -1,7 +1,6 @@
 package com.example.piippari
 
 import android.app.AlarmManager
-import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
@@ -58,7 +57,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
                     Intent().also { intent ->
                         intent.action = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
@@ -85,11 +84,11 @@ fun WorkoutScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (!uiState.isWorkoutDefined) {
-            WorkoutDefinition(viewModel)
+            WorkoutDefinition(uiState, viewModel)
         } else if (uiState.isRunning) {
             WorkoutInProgress(uiState, viewModel)
         } else if (uiState.isFinished) {
-            WorkoutSummary(uiState, viewModel)
+            WorkoutSummary(viewModel)
         } else {
             WorkoutReady(uiState, viewModel, ringtonePickerLauncher)
         }
@@ -105,9 +104,7 @@ fun WorkoutScreen(
 }
 
 @Composable
-fun WorkoutDefinition(viewModel: TimerViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
-
+fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
     when (uiState.currentInputStep) {
         0 -> TimeInputStep(uiState, "Lämmittely", uiState.warmupMinutesInput, { viewModel.setWarmupMinutesInput(it) }, uiState.warmupSecondsInput, { viewModel.setWarmupSecondsInput(it) }, { viewModel.nextInputStep() })
         1 -> TimeInputStep(uiState, "Intervalli 1", uiState.interval1MinutesInput, { viewModel.setInterval1MinutesInput(it) }, uiState.interval1SecondsInput, { viewModel.setInterval1SecondsInput(it) }, { viewModel.nextInputStep() }, { viewModel.previousInputStep() })
@@ -259,7 +256,7 @@ fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
 }
 
 @Composable
-fun WorkoutSummary(uiState: TimerUiState, viewModel: TimerViewModel) {
+fun WorkoutSummary(viewModel: TimerViewModel) {
     Text("Harjoitus valmis!", style = MaterialTheme.typography.headlineLarge)
     Spacer(modifier = Modifier.height(16.dp))
     Text("Hienoa työtä!")
