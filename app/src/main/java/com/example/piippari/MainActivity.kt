@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.piippari.ui.theme.PiippariTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -48,7 +49,9 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MultiAlarmTimer(timerViewModel, ringtonePickerLauncher)
+            PiippariTheme {
+                MultiAlarmTimer(timerViewModel, ringtonePickerLauncher)
+            }
         }
     }
 }
