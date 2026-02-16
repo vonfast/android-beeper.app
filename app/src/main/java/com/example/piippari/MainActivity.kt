@@ -1,7 +1,6 @@
 package com.example.piippari
 
 import android.app.AlarmManager
-import android.content.Context
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
@@ -55,7 +54,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             PiippariTheme {
                 val context = LocalContext.current
-                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
                     Intent().also { intent ->
                         intent.action = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM

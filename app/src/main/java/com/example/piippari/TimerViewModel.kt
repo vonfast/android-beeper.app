@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.CountDownTimer
 import androidx.core.content.edit
 import androidx.core.net.toUri
@@ -60,6 +61,9 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startTimer() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            return
+        }
         if (_uiState.value.totalMinutes > 0) {
             _uiState.value = _uiState.value.copy(isRunning = true)
             val totalMillis = TimeUnit.MINUTES.toMillis(_uiState.value.totalMinutes.toLong())
