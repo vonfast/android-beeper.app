@@ -35,6 +35,7 @@ import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.*
+import java.util.Locale.getDefault
 
 /**
  * Yhteinen apuobjekti ajanmuotoiluun
@@ -52,7 +53,7 @@ object TimeFormatter {
      * Muotoilee aikaleiman muotoon "dd.MM.yyyy HH:mm"
      */
     fun formatTimestamp(timestamp: Long): String {
-        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
+        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", getDefault())
         return sdf.format(Date(timestamp))
     }
 
@@ -131,11 +132,10 @@ fun RequestExactAlarmPermission(
     onRequested: () -> Unit
 ) {
     val context = LocalContext.current
-    val alarmManager = remember {
-        context.getSystemService(ALARM_SERVICE) as AlarmManager
-    }
 
     LaunchedEffect(Unit) {
+        val alarmManager = context.getSystemService(ALARM_SERVICE) as AlarmManager
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             !alarmManager.canScheduleExactAlarms() &&
             !alreadyRequested) {
@@ -143,7 +143,7 @@ fun RequestExactAlarmPermission(
                 val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
                 context.startActivity(intent)
                 onRequested()
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Jos käyttäjä kieltää tai tapahtuu virhe, sovellus jatkaa
                 // mutta hälytykset eivät välttämättä toimi tarkasti
                 onRequested()
@@ -490,7 +490,7 @@ fun WorkoutReady(
                     putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uiState.selectedSoundUri)
                 }
                 ringtonePickerLauncher.launch(intent)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // Käsittele virhe jos soittoäänen valitsin ei toimi
             }
         },
