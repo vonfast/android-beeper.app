@@ -1,6 +1,7 @@
 package com.example.piippari
 
 import android.app.AlarmManager
+import android.content.Context.ALARM_SERVICE
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
@@ -257,6 +258,7 @@ fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
 
 @Composable
 fun WorkoutSummary(viewModel: TimerViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
     Text("Harjoitus valmis!", style = MaterialTheme.typography.headlineLarge)
     Spacer(modifier = Modifier.height(16.dp))
     Text("Hienoa työtä!")

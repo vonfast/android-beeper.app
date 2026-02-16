@@ -127,7 +127,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             scheduleAlarm(accumulatedTime, alarmRequestCode++)
         }
 
-        for (_ in 1.._uiState.value.rounds) {
+        repeat(_uiState.value.rounds) {
             if (_uiState.value.interval1InSeconds > 0) {
                 accumulatedTime += TimeUnit.SECONDS.toMillis(_uiState.value.interval1InSeconds.toLong())
                 scheduleAlarm(accumulatedTime, alarmRequestCode++)
