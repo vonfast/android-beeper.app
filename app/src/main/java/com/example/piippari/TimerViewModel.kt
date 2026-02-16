@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 data class WorkoutPreset(val name: String, val warmupInSeconds: Int, val interval1InSeconds: Int, val interval2InSeconds: Int, val rounds: Int, val cooldownInSeconds: Int, val soundUri: String?)
-data class WorkoutLog(val timestamp: Long, val totalDuration: Int)
+data class WorkoutLog(val timestamp: Long, val totalDuration: Int, val presetName: String?)
 
 class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -264,7 +264,11 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun logWorkout() {
-        val newLog = WorkoutLog(System.currentTimeMillis(), (_uiState.value.totalWorkoutTime / 1000).toInt())
+        val newLog = WorkoutLog(
+            timestamp = System.currentTimeMillis(), 
+            totalDuration = (_uiState.value.totalWorkoutTime / 1000).toInt(),
+            presetName = _uiState.value.loadedPresetName
+        )
         val updatedHistory = _uiState.value.history + newLog
         _uiState.value = _uiState.value.copy(history = updatedHistory)
         saveHistory()
@@ -311,7 +315,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             rounds = preset.rounds,
             cooldownInSeconds = preset.cooldownInSeconds,
             isFinished = false,
-            totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong())
+            totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong()),
+            loadedPresetName = preset.name
         )
     }
 
@@ -390,5 +395,6 @@ data class TimerUiState(
     val showLoadDialog: Boolean = false,
     val showHistoryDialog: Boolean = false,
     val showLogWorkoutDialog: Boolean = false,
+    val loadedPresetName: String? = null,
     val selectedSoundUri: Uri? = null
 )
