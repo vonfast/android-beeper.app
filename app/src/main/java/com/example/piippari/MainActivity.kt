@@ -192,6 +192,8 @@ fun WorkoutScreen(
 
 @Composable
 fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
+    val numberOfIntervals = uiState.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
+
     when (uiState.currentInputStep) {
         0 -> TimeInputStep(
             uiState = uiState,
@@ -202,27 +204,26 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             onSecondsChange = { viewModel.setWarmupSecondsInput(it) },
             onNext = { viewModel.nextInputStep() }
         )
-        1 -> TimeInputStep(
-            uiState = uiState,
-            label = "Intervalli 1",
-            minutesValue = uiState.interval1MinutesInput,
-            onMinutesChange = { viewModel.setInterval1MinutesInput(it) },
-            secondsValue = uiState.interval1SecondsInput,
-            onSecondsChange = { viewModel.setInterval1SecondsInput(it) },
+        1 -> NumberOfIntervalsStep(
+            value = uiState.numberOfIntervalsInput,
+            onValueChange = { viewModel.setNumberOfIntervalsInput(it) },
             onNext = { viewModel.nextInputStep() },
             onBack = { viewModel.previousInputStep() }
         )
-        2 -> TimeInputStep(
-            uiState = uiState,
-            label = "Intervalli 2",
-            minutesValue = uiState.interval2MinutesInput,
-            onMinutesChange = { viewModel.setInterval2MinutesInput(it) },
-            secondsValue = uiState.interval2SecondsInput,
-            onSecondsChange = { viewModel.setInterval2SecondsInput(it) },
-            onNext = { viewModel.nextInputStep() },
-            onBack = { viewModel.previousInputStep() }
-        )
-        3 -> RoundsInputStep(
+        in 2 until 2 + numberOfIntervals -> {
+            val intervalIndex = uiState.currentInputStep - 2
+            TimeInputStep(
+                uiState = uiState,
+                label = "Intervalli ${intervalIndex + 1}",
+                minutesValue = uiState.intervalMinutesInput[intervalIndex],
+                onMinutesChange = { viewModel.setIntervalMinutesInput(intervalIndex, it) },
+                secondsValue = uiState.intervalSecondsInput[intervalIndex],
+                onSecondsChange = { viewModel.setIntervalSecondsInput(intervalIndex, it) },
+                onNext = { viewModel.nextInputStep() },
+                onBack = { viewModel.previousInputStep() }
+            )
+        }
+        2 + numberOfIntervals -> RoundsInputStep(
             uiState = uiState,
             label = "Kierrokset",
             value = uiState.roundsInput,
@@ -230,7 +231,7 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             onNext = { viewModel.nextInputStep() },
             onBack = { viewModel.previousInputStep() }
         )
-        4 -> TimeInputStep(
+        3 + numberOfIntervals -> TimeInputStep(
             uiState = uiState,
             label = "Jäähdyttely",
             minutesValue = uiState.cooldownMinutesInput,
@@ -238,7 +239,8 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             secondsValue = uiState.cooldownSecondsInput,
             onSecondsChange = { viewModel.setCooldownSecondsInput(it) },
             onNext = { viewModel.confirmWorkout() },
-            onBack = { viewModel.previousInputStep() }
+            onBack = { viewModel.previousInputStep() },
+            isLastStep = true
         )
     }
 
@@ -246,9 +248,7 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 
     Button(
         onClick = { viewModel.showLoadDialog() },
-        modifier = Modifier.semantics {
-            contentDescription = "Lataa aiemmin tallennettu harjoitus"
-        }
+        modifier = Modifier.semantics { contentDescription = "Lataa aiemmin tallennettu harjoitus" }
     ) {
         Text("Lataa harjoitus")
     }
@@ -257,11 +257,46 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 
     Button(
         onClick = { viewModel.showHistoryDialog() },
-        modifier = Modifier.semantics {
-            contentDescription = "Näytä harjoitushistoria"
-        }
+        modifier = Modifier.semantics { contentDescription = "Näytä harjoitushistoria" }
     ) {
         Text("Historia")
+    }
+}
+@Composable
+fun NumberOfIntervalsStep(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onNext: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "Intervallien lukumäärä",
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text("2-6") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.width(100.dp),
+            singleLine = true,
+            isError = value.toIntOrNull()?.let { it < 2 || it > 6 } ?: false
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Row {
+            Button(onClick = onBack) {
+                Text("Takaisin")
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Button(
+                onClick = onNext,
+                enabled = value.toIntOrNull()?.let { it in 2..6 } ?: false
+            ) {
+                Text("Seuraava")
+            }
+        }
     }
 }
 
@@ -274,7 +309,8 @@ fun TimeInputStep(
     secondsValue: String,
     onSecondsChange: (String) -> Unit,
     onNext: () -> Unit,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    isLastStep: Boolean = false
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
@@ -289,7 +325,6 @@ fun TimeInputStep(
             OutlinedTextField(
                 value = minutesValue,
                 onValueChange = { value ->
-                    // Salli vain numerot
                     if (value.isEmpty() || value.all { it.isDigit() }) {
                         onMinutesChange(value)
                     }
@@ -310,7 +345,6 @@ fun TimeInputStep(
             OutlinedTextField(
                 value = secondsValue,
                 onValueChange = { value ->
-                    // Salli vain numerot ja maksimissaan 59 sekuntia
                     if (value.isEmpty() || (value.all { it.isDigit() } &&
                                 value.toIntOrNull()?.let { it <= 59 } == true)) {
                         onSecondsChange(value)
@@ -334,28 +368,21 @@ fun TimeInputStep(
             onBack?.let {
                 Button(
                     onClick = it,
-                    modifier = Modifier.semantics {
-                        contentDescription = "Palaa edelliseen vaiheeseen"
-                    }
+                    modifier = Modifier.semantics { contentDescription = "Palaa edelliseen vaiheeseen" }
                 ) {
                     Text("Takaisin")
                 }
                 Spacer(modifier = Modifier.width(16.dp))
             }
 
-            val isLastStep = uiState.currentInputStep >= 4
-            val isValid = minutesValue.toSecondsOrNull() != null &&
-                    secondsValue.toSecondsOrNull() != null &&
-                    (secondsValue.toIntOrNull()?.let { it <= 59 } ?: false)
+            val isValid = (minutesValue.toSecondsOrNull() != null || secondsValue.toSecondsOrNull() != null) &&
+                    (secondsValue.isEmpty() || (secondsValue.toIntOrNull()?.let { it <= 59 } ?: false))
 
             Button(
                 onClick = onNext,
                 enabled = isValid,
                 modifier = Modifier.semantics {
-                    contentDescription = if (isLastStep)
-                        "Vahvista harjoitus"
-                    else
-                        "Siirry seuraavaan vaiheeseen"
+                    contentDescription = if (isLastStep) "Vahvista harjoitus" else "Siirry seuraavaan vaiheeseen"
                 }
             ) {
                 Text(if (isLastStep) "Vahvista" else "Seuraava")
@@ -405,9 +432,7 @@ fun RoundsInputStep(
             onBack?.let {
                 Button(
                     onClick = it,
-                    modifier = Modifier.semantics {
-                        contentDescription = "Palaa edelliseen vaiheeseen"
-                    }
+                    modifier = Modifier.semantics { contentDescription = "Palaa edelliseen vaiheeseen" }
                 ) {
                     Text("Takaisin")
                 }
@@ -415,16 +440,14 @@ fun RoundsInputStep(
             }
 
             val isValid = value.toIntOrNull()?.let { it > 0 } == true
-            val isLastStep = uiState.currentInputStep >= 4
+            val numberOfIntervals = uiState.numberOfIntervalsInput.toIntOrNull() ?: 2
+            val isLastStep = uiState.currentInputStep >= 2 + numberOfIntervals
 
             Button(
                 onClick = onNext,
                 enabled = isValid,
                 modifier = Modifier.semantics {
-                    contentDescription = if (isLastStep)
-                        "Vahvista harjoitus"
-                    else
-                        "Siirry seuraavaan vaiheeseen"
+                    contentDescription = if (isLastStep) "Vahvista harjoitus" else "Siirry seuraavaan vaiheeseen"
                 }
             ) {
                 Text(if (isLastStep) "Vahvista" else "Seuraava")
@@ -448,8 +471,9 @@ fun WorkoutReady(
 
     Column(modifier = Modifier.semantics { contentDescription = "Harjoituksen yhteenveto" }) {
         Text("Lämmittely: ${TimeFormatter.format(uiState.warmupInSeconds)}")
-        Text("Intervalli 1: ${TimeFormatter.format(uiState.interval1InSeconds)}")
-        Text("Intervalli 2: ${TimeFormatter.format(uiState.interval2InSeconds)}")
+        uiState.intervalsInSeconds.forEachIndexed { index, seconds ->
+            Text("Intervalli ${index + 1}: ${TimeFormatter.format(seconds)}")
+        }
         Text("Kierrokset: ${uiState.rounds}")
         Text("Jäähdyttely: ${TimeFormatter.format(uiState.cooldownInSeconds)}")
     }
@@ -470,9 +494,7 @@ fun WorkoutReady(
 
     Button(
         onClick = { viewModel.startWorkout() },
-        modifier = Modifier.semantics {
-            contentDescription = "Käynnistä harjoitus"
-        }
+        modifier = Modifier.semantics { contentDescription = "Käynnistä harjoitus" }
     ) {
         Text("Käynnistä harjoitus")
     }
@@ -489,131 +511,83 @@ fun WorkoutReady(
                     putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uiState.selectedSoundUri)
                 }
                 ringtonePickerLauncher.launch(intent)
-            } catch (_: Exception) {
-                // Käsittele virhe jos soittoäänen valitsin ei toimi
-            }
+            } catch (_: Exception) { }
         },
-        modifier = Modifier.semantics {
-            contentDescription = "Valitse hälytysääni"
-        }
+        modifier = Modifier.semantics { contentDescription = "Valitse hälytysääni" }
     ) {
-        Text("Valitse hälytysääni")
+        Text("Valitse ääni")
     }
-
+    
     Spacer(modifier = Modifier.height(16.dp))
 
-    Button(
-        onClick = { viewModel.showSaveDialog() },
-        modifier = Modifier.semantics {
-            contentDescription = "Tallenna harjoitus pohjana myöhempää käyttöä varten"
+    Row {
+        Button(
+            onClick = { viewModel.resetWorkout() },
+            modifier = Modifier.semantics { contentDescription = "Muokkaa harjoitusta" }
+        ) {
+            Text("Muokkaa")
         }
-    ) {
-        Text("Tallenna harjoitus")
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = { viewModel.resetWorkout() },
-        modifier = Modifier.semantics {
-            contentDescription = "Muuta harjoituksen asetuksia"
+        Spacer(modifier = Modifier.width(16.dp))
+        Button(
+            onClick = { viewModel.showSaveDialog() },
+            modifier = Modifier.semantics { contentDescription = "Tallenna harjoitus" }
+        ) {
+            Text("Tallenna")
         }
-    ) {
-        Text("Muuta harjoitusta")
     }
 }
 
 @Composable
 fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
-    Text(
-        text = uiState.currentPhaseName,
-        style = MaterialTheme.typography.headlineMedium,
-        modifier = Modifier.semantics {
-            contentDescription = "Nykyinen vaihe: ${uiState.currentPhaseName}"
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = uiState.currentPhaseName,
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier.semantics { contentDescription = "Nykyinen vaihe: ${uiState.currentPhaseName}" }
+        )
+        Text(
+            text = TimeFormatter.formatTime(uiState.remainingTimeInPhase),
+            style = MaterialTheme.typography.displayLarge,
+            modifier = Modifier.semantics {
+                val minutes = uiState.remainingTimeInPhase / 1000 / 60
+                val seconds = (uiState.remainingTimeInPhase / 1000) % 60
+                contentDescription = "Vaihetta jäljellä: $minutes minuuttia $seconds sekuntia"
+            }
+        )
+        Spacer(modifier = Modifier.height(32.dp))
+        Text(
+            text = "Kokonaisaikaa jäljellä: ${TimeFormatter.formatTime(uiState.remainingTotalTime)}",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.semantics {
+                val minutes = uiState.remainingTotalTime / 1000 / 60
+                val seconds = (uiState.remainingTotalTime / 1000) % 60
+                contentDescription = "Kokonaisaikaa jäljellä: $minutes minuuttia $seconds sekuntia"
+            }
+        )
+        Spacer(modifier = Modifier.height(32.dp))
+        Button(
+            onClick = { viewModel.stopWorkout() },
+            modifier = Modifier.semantics { contentDescription = "Pysäytä harjoitus" }
+        ) {
+            Text("Pysäytä")
         }
-    )
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    val phaseTimeFormatted = remember(uiState.remainingTimeInPhase) {
-        TimeFormatter.formatTime(uiState.remainingTimeInPhase)
-    }
-
-    Text(
-        text = "Vaihetta jäljellä: $phaseTimeFormatted",
-        style = MaterialTheme.typography.headlineLarge,
-        modifier = Modifier.semantics {
-            contentDescription = "Vaihetta jäljellä $phaseTimeFormatted"
-        }
-    )
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    val totalTimeFormatted = remember(uiState.remainingTotalTime) {
-        TimeFormatter.formatTime(uiState.remainingTotalTime)
-    }
-
-    Text(
-        text = "Kokonaisaikaa jäljellä: $totalTimeFormatted",
-        modifier = Modifier.semantics {
-            contentDescription = "Kokonaisaikaa jäljellä $totalTimeFormatted"
-        }
-    )
-
-    Spacer(modifier = Modifier.height(32.dp))
-
-    Button(
-        onClick = { viewModel.stopWorkout() },
-        modifier = Modifier.semantics {
-            contentDescription = "Pysäytä harjoitus"
-        }
-    ) {
-        Text("Pysäytä")
     }
 }
 
 @Composable
 fun WorkoutSummary(viewModel: TimerViewModel) {
-    Text(
-        text = "Harjoitus valmis!",
-        style = MaterialTheme.typography.headlineLarge
-    )
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Text("Hienoa työtä!")
-
-    Spacer(modifier = Modifier.height(32.dp))
-
-    Button(
-        onClick = { viewModel.resetWorkout() },
-        modifier = Modifier.semantics {
-            contentDescription = "Aloita uusi harjoitus"
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "Harjoitus suoritettu!",
+            style = MaterialTheme.typography.headlineMedium
+        )
+        Spacer(modifier = Modifier.height(32.dp))
+        Button(
+            onClick = { viewModel.resetWorkout() },
+            modifier = Modifier.semantics { contentDescription = "Palaa aloitusnäyttöön" }
+        ) {
+            Text("Uusi harjoitus")
         }
-    ) {
-        Text("Uusi harjoitus")
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = { viewModel.showSaveDialog() },
-        modifier = Modifier.semantics {
-            contentDescription = "Tallenna harjoitus pohjana"
-        }
-    ) {
-        Text("Tallenna harjoitus")
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = { viewModel.onCloseApp() },
-        modifier = Modifier.semantics {
-            contentDescription = "Sulje sovellus"
-        }
-    ) {
-        Text("Sulje")
     }
 }
 
@@ -629,19 +603,18 @@ fun SavePresetDialog(viewModel: TimerViewModel) {
                 value = presetName,
                 onValueChange = { presetName = it },
                 label = { Text("Harjoituksen nimi") },
-                singleLine = true,
-                modifier = Modifier.semantics {
-                    contentDescription = "Syötä harjoituksen nimi"
-                }
+                modifier = Modifier.semantics { contentDescription = "Harjoituksen nimi" }
             )
         },
         confirmButton = {
             Button(
-                onClick = { viewModel.savePreset(presetName.trim()) },
-                enabled = presetName.trim().isNotEmpty(),
-                modifier = Modifier.semantics {
-                    contentDescription = "Tallenna harjoitus"
-                }
+                onClick = {
+                    if (presetName.isNotBlank()) {
+                        viewModel.savePreset(presetName)
+                    }
+                },
+                enabled = presetName.isNotBlank(),
+                modifier = Modifier.semantics { contentDescription = "Tallenna" }
             ) {
                 Text("Tallenna")
             }
@@ -649,9 +622,7 @@ fun SavePresetDialog(viewModel: TimerViewModel) {
         dismissButton = {
             Button(
                 onClick = { viewModel.hideSaveDialog() },
-                modifier = Modifier.semantics {
-                    contentDescription = "Peruuta tallentaminen"
-                }
+                modifier = Modifier.semantics { contentDescription = "Peruuta" }
             ) {
                 Text("Peruuta")
             }
@@ -659,7 +630,6 @@ fun SavePresetDialog(viewModel: TimerViewModel) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoadPresetDialog(viewModel: TimerViewModel) {
     val uiState by viewModel.uiState.collectAsState()
@@ -668,67 +638,33 @@ fun LoadPresetDialog(viewModel: TimerViewModel) {
         onDismissRequest = { viewModel.hideLoadDialog() },
         title = { Text("Lataa harjoitus") },
         text = {
-            if (uiState.presets.isEmpty()) {
-                Text(
-                    text = "Ei tallennettuja harjoituksia",
-                    modifier = Modifier.padding(16.dp)
-                )
-            } else {
-                LazyColumn {
-                    items(uiState.presets) { preset ->
-                        ListItem(
-                            headlineContent = {
-                                Text(
-                                    text = preset.name,
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "Harjoitus: ${preset.name}"
-                                    }
-                                )
-                            },
-                            supportingContent = {
-                                val details = buildString {
-                                    append("Lämmittely: ${TimeFormatter.format(preset.warmupInSeconds)}, ")
-                                    append("Intervalli 1: ${TimeFormatter.format(preset.interval1InSeconds)}, ")
-                                    append("Intervalli 2: ${TimeFormatter.format(preset.interval2InSeconds)}, ")
-                                    append("Kierrokset: ${preset.rounds}, ")
-                                    append("Jäähdyttely: ${TimeFormatter.format(preset.cooldownInSeconds)}")
-                                }
-                                Text(
-                                    text = details,
-                                    modifier = Modifier.semantics {
-                                        contentDescription = details
-                                    }
-                                )
-                            },
-                            modifier = Modifier
-                                .clickable { viewModel.loadPreset(preset) }
-                                .semantics {
-                                    contentDescription = "Lataa harjoitus ${preset.name}"
-                                },
-                            trailingContent = {
-                                IconButton(
-                                    onClick = { viewModel.deletePreset(preset) },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "Poista harjoitus ${preset.name}"
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = "Poista"
-                                    )
-                                }
-                            }
-                        )
+            LazyColumn {
+                items(uiState.presets) { preset ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.loadPreset(preset) }
+                            .padding(8.dp)
+                            .semantics { contentDescription = "Lataa harjoitus: ${preset.name}" },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(preset.name)
+                        IconButton(
+                            onClick = { viewModel.deletePreset(preset) },
+                            modifier = Modifier.semantics { contentDescription = "Poista harjoitus: ${preset.name}" }
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Poista")
+                        }
                     }
                 }
             }
         },
-        confirmButton = {
+        confirmButton = { },
+        dismissButton = {
             Button(
                 onClick = { viewModel.hideLoadDialog() },
-                modifier = Modifier.semantics {
-                    contentDescription = "Sulje dialogi"
-                }
+                modifier = Modifier.semantics { contentDescription = "Sulje" }
             ) {
                 Text("Sulje")
             }
@@ -736,7 +672,6 @@ fun LoadPresetDialog(viewModel: TimerViewModel) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryDialog(viewModel: TimerViewModel) {
     val uiState by viewModel.uiState.collectAsState()
@@ -745,59 +680,35 @@ fun HistoryDialog(viewModel: TimerViewModel) {
         onDismissRequest = { viewModel.hideHistoryDialog() },
         title = { Text("Harjoitushistoria") },
         text = {
-            if (uiState.history.isEmpty()) {
-                Text(
-                    text = "Ei harjoitushistoriaa",
-                    modifier = Modifier.padding(16.dp)
-                )
-            } else {
-                LazyColumn {
-                    items(uiState.history) { log ->
-                        val timestamp = TimeFormatter.formatTimestamp(log.timestamp)
-                        val durationText = "Kesto: ${log.totalDuration / 60} min ${log.totalDuration % 60} sek"
-                        val presetText = log.presetName?.let { " - $it" } ?: ""
-
-                        ListItem(
-                            headlineContent = {
-                                Text(
-                                    text = timestamp,
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "Harjoitus suoritettu: $timestamp"
-                                    }
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = "$durationText$presetText",
-                                    modifier = Modifier.semantics {
-                                        contentDescription = durationText + presetText
-                                    }
-                                )
-                            },
-                            trailingContent = {
-                                IconButton(
-                                    onClick = { viewModel.deleteHistoryLog(log) },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "Poista harjoitusmerkintä"
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Default.Delete,
-                                        contentDescription = "Poista"
-                                    )
-                                }
-                            }
-                        )
+            LazyColumn {
+                items(uiState.history.sortedByDescending { it.timestamp }) { log ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(TimeFormatter.formatTimestamp(log.timestamp))
+                            Text("Kesto: ${TimeFormatter.format(log.totalDuration)}")
+                            log.presetName?.let { Text("Harjoitus: $it") }
+                        }
+                        IconButton(
+                            onClick = { viewModel.deleteHistoryLog(log) },
+                            modifier = Modifier.semantics { contentDescription = "Poista historiamerkintä: ${TimeFormatter.formatTimestamp(log.timestamp)}" }
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Poista")
+                        }
                     }
                 }
             }
         },
-        confirmButton = {
+        confirmButton = { },
+        dismissButton = {
             Button(
                 onClick = { viewModel.hideHistoryDialog() },
-                modifier = Modifier.semantics {
-                    contentDescription = "Sulje dialogi"
-                }
+                modifier = Modifier.semantics { contentDescription = "Sulje" }
             ) {
                 Text("Sulje")
             }
@@ -809,26 +720,15 @@ fun HistoryDialog(viewModel: TimerViewModel) {
 fun LogWorkoutDialog(viewModel: TimerViewModel) {
     AlertDialog(
         onDismissRequest = { viewModel.logWorkoutConfirmation(false) },
-        title = { Text("Tallenna harjoitus") },
-        text = { Text("Haluatko tallentaa suoritetun harjoituksen historiaan?") },
+        title = { Text("Tallenna harjoitus historiaan?") },
         confirmButton = {
-            Button(
-                onClick = { viewModel.logWorkoutConfirmation(true) },
-                modifier = Modifier.semantics {
-                    contentDescription = "Tallenna harjoitus historiaan"
-                }
-            ) {
-                Text("Tallenna")
+            Button(onClick = { viewModel.logWorkoutConfirmation(true) }) {
+                Text("Kyllä")
             }
         },
         dismissButton = {
-            Button(
-                onClick = { viewModel.logWorkoutConfirmation(false) },
-                modifier = Modifier.semantics {
-                    contentDescription = "Älä tallenna harjoitusta"
-                }
-            ) {
-                Text("Älä tallenna")
+            Button(onClick = { viewModel.logWorkoutConfirmation(false) }) {
+                Text("Ei")
             }
         }
     )

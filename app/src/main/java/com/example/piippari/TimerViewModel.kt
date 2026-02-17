@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
-data class WorkoutPreset(val name: String, val warmupInSeconds: Int, val interval1InSeconds: Int, val interval2InSeconds: Int, val rounds: Int, val cooldownInSeconds: Int, val soundUri: String?)
+data class WorkoutPreset(val name: String, val warmupInSeconds: Int, val intervalsInSeconds: List<Int>, val rounds: Int, val cooldownInSeconds: Int, val soundUri: String?)
 data class WorkoutLog(val timestamp: Long, val totalDuration: Int, val presetName: String?)
 
 class TimerViewModel(application: Application) : AndroidViewModel(application) {
@@ -54,18 +54,22 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(warmupSecondsInput = input.filter { it.isDigit() })
     }
 
-    fun setInterval1MinutesInput(input: String) {
-        _uiState.value = _uiState.value.copy(interval1MinutesInput = input.filter { it.isDigit() })
-    }
-    fun setInterval1SecondsInput(input: String) {
-        _uiState.value = _uiState.value.copy(interval1SecondsInput = input.filter { it.isDigit() })
+    fun setNumberOfIntervalsInput(input: String) {
+        val number = input.filter { it.isDigit() }.toIntOrNull()
+        if (input.isEmpty() || (number != null && number in 2..6)) {
+            _uiState.value = _uiState.value.copy(numberOfIntervalsInput = input)
+        }
     }
 
-    fun setInterval2MinutesInput(input: String) {
-        _uiState.value = _uiState.value.copy(interval2MinutesInput = input.filter { it.isDigit() })
+    fun setIntervalMinutesInput(index: Int, input: String) {
+        val newList = _uiState.value.intervalMinutesInput.toMutableList()
+        newList[index] = input.filter { it.isDigit() }
+        _uiState.value = _uiState.value.copy(intervalMinutesInput = newList)
     }
-    fun setInterval2SecondsInput(input: String) {
-        _uiState.value = _uiState.value.copy(interval2SecondsInput = input.filter { it.isDigit() })
+    fun setIntervalSecondsInput(index: Int, input: String) {
+        val newList = _uiState.value.intervalSecondsInput.toMutableList()
+        newList[index] = input.filter { it.isDigit() }
+        _uiState.value = _uiState.value.copy(intervalSecondsInput = newList)
     }
 
     fun setRoundsInput(input: String) {
@@ -89,22 +93,24 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun confirmWorkout() {
         val warmup = (_uiState.value.warmupMinutesInput.toIntOrNull() ?: 0) * 60 + (_uiState.value.warmupSecondsInput.toIntOrNull() ?: 0)
-        val interval1 = (_uiState.value.interval1MinutesInput.toIntOrNull() ?: 0) * 60 + (_uiState.value.interval1SecondsInput.toIntOrNull() ?: 0)
-        val interval2 = (_uiState.value.interval2MinutesInput.toIntOrNull() ?: 0) * 60 + (_uiState.value.interval2SecondsInput.toIntOrNull() ?: 0)
+        val numberOfIntervals = _uiState.value.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
+        val intervals = List(numberOfIntervals) { i ->
+            (_uiState.value.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (_uiState.value.intervalSecondsInput[i].toIntOrNull() ?: 0)
+        }
         val rounds = _uiState.value.roundsInput.toIntOrNull() ?: 0
         val cooldown = (_uiState.value.cooldownMinutesInput.toIntOrNull() ?: 0) * 60 + (_uiState.value.cooldownSecondsInput.toIntOrNull() ?: 0)
 
-        if (rounds > 0 && (interval1 > 0 || interval2 > 0)) {
-            val totalTime = warmup + (interval1 + interval2) * rounds + cooldown
+        if (rounds > 0 && intervals.any { it > 0 }) {
+            val totalTime = warmup + intervals.sum() * rounds + cooldown
             _uiState.value = _uiState.value.copy(
                 isWorkoutDefined = true,
                 isFinished = false,
                 warmupInSeconds = warmup,
-                interval1InSeconds = interval1,
-                interval2InSeconds = interval2,
+                intervalsInSeconds = intervals,
                 rounds = rounds,
                 cooldownInSeconds = cooldown,
-                totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong())
+                totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong()),
+                numberOfIntervals = numberOfIntervals
             )
         }
     }
@@ -126,13 +132,11 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         repeat(_uiState.value.rounds) {
-            if (_uiState.value.interval1InSeconds > 0) {
-                accumulatedTime += TimeUnit.SECONDS.toMillis(_uiState.value.interval1InSeconds.toLong())
-                scheduleAlarm(accumulatedTime, alarmRequestCode++)
-            }
-            if (_uiState.value.interval2InSeconds > 0) {
-                accumulatedTime += TimeUnit.SECONDS.toMillis(_uiState.value.interval2InSeconds.toLong())
-                scheduleAlarm(accumulatedTime, alarmRequestCode++)
+            _uiState.value.intervalsInSeconds.forEach { interval ->
+                if (interval > 0) {
+                    accumulatedTime += TimeUnit.SECONDS.toMillis(interval.toLong())
+                    scheduleAlarm(accumulatedTime, alarmRequestCode++)
+                }
             }
         }
 
@@ -164,23 +168,17 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         var phaseStartTime = warmupEnd
-        val interval1Millis = TimeUnit.SECONDS.toMillis(_uiState.value.interval1InSeconds.toLong())
-        val interval2Millis = TimeUnit.SECONDS.toMillis(_uiState.value.interval2InSeconds.toLong())
-
+        
         for (i in 1.._uiState.value.rounds) {
-            val interval1End = phaseStartTime + interval1Millis
-            if (elapsedMillis < interval1End) {
-                _uiState.value = _uiState.value.copy(currentPhaseName = "Intervalli 1 (Kierros $i)", remainingTimeInPhase = interval1End - elapsedMillis, remainingTotalTime = millisUntilFinished)
-                return
+            _uiState.value.intervalsInSeconds.forEachIndexed { index, intervalInSeconds ->
+                val intervalMillis = TimeUnit.SECONDS.toMillis(intervalInSeconds.toLong())
+                val intervalEnd = phaseStartTime + intervalMillis
+                if (elapsedMillis < intervalEnd) {
+                    _uiState.value = _uiState.value.copy(currentPhaseName = "Intervalli ${index + 1} (Kierros $i)", remainingTimeInPhase = intervalEnd - elapsedMillis, remainingTotalTime = millisUntilFinished)
+                    return
+                }
+                phaseStartTime = intervalEnd
             }
-            phaseStartTime = interval1End
-
-            val interval2End = phaseStartTime + interval2Millis
-            if (elapsedMillis < interval2End) {
-                _uiState.value = _uiState.value.copy(currentPhaseName = "Intervalli 2 (Kierros $i)", remainingTimeInPhase = interval2End - elapsedMillis, remainingTotalTime = millisUntilFinished)
-                return
-            }
-            phaseStartTime = interval2End
         }
 
         val cooldownEnd = phaseStartTime + TimeUnit.SECONDS.toMillis(_uiState.value.cooldownInSeconds.toLong())
@@ -208,7 +206,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         uiUpdateTimer = null
 
         val intent = Intent(getApplication(), AlarmReceiver::class.java)
-        for (i in 0..(_uiState.value.rounds * 2 + 2)) {
+        // Cancel alarms for warmup, intervals, and cooldown
+        for (i in 0..(_uiState.value.rounds * _uiState.value.numberOfIntervals + 2)) {
             val pendingIntent = PendingIntent.getBroadcast(
                 getApplication(),
                 i,
@@ -278,11 +277,13 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun savePreset(presetName: String) {
+        val numberOfIntervals = _uiState.value.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
         val newPreset = WorkoutPreset(
             name = presetName,
             warmupInSeconds = (_uiState.value.warmupMinutesInput.toIntOrNull() ?: 0) * 60 + (_uiState.value.warmupSecondsInput.toIntOrNull() ?: 0),
-            interval1InSeconds = (_uiState.value.interval1MinutesInput.toIntOrNull() ?: 0) * 60 + (_uiState.value.interval1SecondsInput.toIntOrNull() ?: 0),
-            interval2InSeconds = (_uiState.value.interval2MinutesInput.toIntOrNull() ?: 0) * 60 + (_uiState.value.interval2SecondsInput.toIntOrNull() ?: 0),
+            intervalsInSeconds = List(numberOfIntervals) { i ->
+                (_uiState.value.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (_uiState.value.intervalSecondsInput[i].toIntOrNull() ?: 0)
+            },
             rounds = _uiState.value.roundsInput.toIntOrNull() ?: 0,
             cooldownInSeconds = (_uiState.value.cooldownMinutesInput.toIntOrNull() ?: 0) * 60 + (_uiState.value.cooldownSecondsInput.toIntOrNull() ?: 0),
             soundUri = _uiState.value.selectedSoundUri?.toString()
@@ -296,25 +297,33 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadPreset(preset: WorkoutPreset) {
-        val totalTime = preset.warmupInSeconds + (preset.interval1InSeconds + preset.interval2InSeconds) * preset.rounds + preset.cooldownInSeconds
+        val totalTime = preset.warmupInSeconds + preset.intervalsInSeconds.sum() * preset.rounds + preset.cooldownInSeconds
+        val intervalMinutes = preset.intervalsInSeconds.map { (it / 60).toString() }
+        val intervalSeconds = preset.intervalsInSeconds.map { (it % 60).toString() }
+        val intervalMinutesInput = List(6) { "" }.toMutableList()
+        val intervalSecondsInput = List(6) { "" }.toMutableList()
+        for(i in preset.intervalsInSeconds.indices) {
+            intervalMinutesInput[i] = intervalMinutes[i]
+            intervalSecondsInput[i] = intervalSeconds[i]
+        }
+
         _uiState.value = _uiState.value.copy(
             warmupMinutesInput = (preset.warmupInSeconds / 60).toString(),
             warmupSecondsInput = (preset.warmupInSeconds % 60).toString(),
-            interval1MinutesInput = (preset.interval1InSeconds / 60).toString(),
-            interval1SecondsInput = (preset.interval1InSeconds % 60).toString(),
-            interval2MinutesInput = (preset.interval2InSeconds / 60).toString(),
-            interval2SecondsInput = (preset.interval2InSeconds % 60).toString(),
+            intervalMinutesInput = intervalMinutesInput,
+            intervalSecondsInput = intervalSecondsInput,
+            numberOfIntervalsInput = preset.intervalsInSeconds.size.toString(),
+            numberOfIntervals = preset.intervalsInSeconds.size,
             roundsInput = preset.rounds.toString(),
             cooldownMinutesInput = (preset.cooldownInSeconds / 60).toString(),
             cooldownSecondsInput = (preset.cooldownInSeconds % 60).toString(),
             isWorkoutDefined = true, 
             showLoadDialog = false,
             selectedSoundUri = preset.soundUri?.toUri(),
-            currentInputStep = 5,
+            currentInputStep = 2 + preset.intervalsInSeconds.size,
             
             warmupInSeconds = preset.warmupInSeconds,
-            interval1InSeconds = preset.interval1InSeconds,
-            interval2InSeconds = preset.interval2InSeconds,
+            intervalsInSeconds = preset.intervalsInSeconds,
             rounds = preset.rounds,
             cooldownInSeconds = preset.cooldownInSeconds,
             isFinished = false,
@@ -337,10 +346,9 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 data class TimerUiState(
     val warmupMinutesInput: String = "",
     val warmupSecondsInput: String = "",
-    val interval1MinutesInput: String = "",
-    val interval1SecondsInput: String = "",
-    val interval2MinutesInput: String = "",
-    val interval2SecondsInput: String = "",
+    val numberOfIntervalsInput: String = "2",
+    val intervalMinutesInput: List<String> = List(6) { "" },
+    val intervalSecondsInput: List<String> = List(6) { "" },
     val roundsInput: String = "",
     val cooldownMinutesInput: String = "",
     val cooldownSecondsInput: String = "",
@@ -349,10 +357,10 @@ data class TimerUiState(
     val isFinished: Boolean = false,
 
     val warmupInSeconds: Int = 0,
-    val interval1InSeconds: Int = 0,
-    val interval2InSeconds: Int = 0,
+    val intervalsInSeconds: List<Int> = emptyList(),
     val rounds: Int = 0,
     val cooldownInSeconds: Int = 0,
+    val numberOfIntervals: Int = 2,
 
     val totalWorkoutTime: Long = 0L,
     val remainingTimeInPhase: Long = 0L,
