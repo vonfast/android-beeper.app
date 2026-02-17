@@ -113,6 +113,11 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startWorkout() {
+        if (_uiState.value.selectedSoundUri == null) {
+            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
+            return
+        }
+
         if (!_uiState.value.isWorkoutDefined) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
             return
@@ -227,6 +232,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(showHistoryDialog = false)
     }
 
+    fun hideSoundNotSelectedError() {
+        _uiState.value = _uiState.value.copy(showSoundNotSelectedError = false)
+    }
+
     fun logWorkout(presetName: String) {
         val intervals = _uiState.value.intervalsInSeconds
         val rounds = _uiState.value.rounds
@@ -275,7 +284,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setSelectedSoundUri(uri: Uri?) {
-        _uiState.value = _uiState.value.copy(selectedSoundUri = uri)
+        _uiState.value = _uiState.value.copy(selectedSoundUri = uri, showSoundNotSelectedError = false)
     }
 }
 
@@ -303,5 +312,6 @@ data class TimerUiState(
     val showHistoryDialog: Boolean = false,
     val showLogWorkoutDialog: Boolean = false,
     val loadedPresetName: String? = null,
-    val selectedSoundUri: Uri? = null
+    val selectedSoundUri: Uri? = null,
+    val showSoundNotSelectedError: Boolean = false
 )

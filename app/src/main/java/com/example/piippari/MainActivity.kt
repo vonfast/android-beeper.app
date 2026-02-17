@@ -205,6 +205,10 @@ fun WorkoutScreen(
     if (uiState.showLogWorkoutDialog) {
         ConfirmLogWorkoutDialog(viewModel)
     }
+
+    if (uiState.showSoundNotSelectedError) {
+        SoundNotSelectedDialog(viewModel)
+    }
 }
 
 @Composable
@@ -547,6 +551,20 @@ fun ConfirmLogWorkoutDialog(viewModel: TimerViewModel) {
         dismissButton = {
             TextButton(onClick = { viewModel.resetWorkout() }) {
                 Text("Älä tallenna")
+            }
+        }
+    )
+}
+
+@Composable
+fun SoundNotSelectedDialog(viewModel: TimerViewModel) {
+    AlertDialog(
+        onDismissRequest = { viewModel.hideSoundNotSelectedError() },
+        title = { Text("Virhe") },
+        text = { Text("Valitse ääni ennen ajastimen käynnistämistä.") },
+        confirmButton = {
+            Button(onClick = { viewModel.hideSoundNotSelectedError() }) {
+                Text("OK")
             }
         }
     )
