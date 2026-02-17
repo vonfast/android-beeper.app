@@ -212,10 +212,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun hideSaveDialog() {
-        _uiState.value = _uiState.value.copy(showSaveDialog = false)
-    }
-
     fun showLoadDialog() {
         _uiState.value = _uiState.value.copy(showLoadDialog = true)
     }
@@ -242,16 +238,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         saveWorkout(presetName, intervals, rounds)
         _uiState.value = _uiState.value.copy(showLogWorkoutDialog = false)
         resetWorkout()
-    }
-
-    fun savePreset(presetName: String) {
-        val intervals = _uiState.value.intervalsInSeconds
-        val rounds = _uiState.value.rounds
-        saveWorkout(presetName, intervals, rounds)
-        _uiState.value = _uiState.value.copy(
-            showSaveDialog = false,
-            isWorkoutDefined = true
-        )
     }
 
     fun loadPreset(workout: Workout) {
