@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val soundUriString = intent.getStringExtra("SOUND_URI")
+        val soundUriString = intent.getStringExtra(AlarmReceiverExtras.SOUND_URI)
         val soundToPlay =
             soundUriString?.toUri() ?: "android.resource://${context.packageName}/${R.raw.beep}".toUri()
 
