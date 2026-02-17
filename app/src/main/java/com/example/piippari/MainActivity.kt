@@ -37,7 +37,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -201,10 +200,6 @@ fun WorkoutScreen(
 
     if (uiState.showHistoryDialog) {
         HistoryDialog(viewModel, allWorkouts)
-    }
-
-    if (uiState.showLogWorkoutDialog) {
-        ConfirmLogWorkoutDialog(viewModel)
     }
 
     if (uiState.showSoundNotSelectedError) {
@@ -537,39 +532,11 @@ fun HistoryDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
 }
 
 @Composable
-fun ConfirmLogWorkoutDialog(viewModel: TimerViewModel) {
-    var presetName by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = { viewModel.resetWorkout() },
-        title = { Text("Tallenna harjoitus historiaan") },
-        text = {
-            OutlinedTextField(
-                value = presetName,
-                onValueChange = { presetName = it },
-                label = { Text("Harjoituksen nimi (vapaaehtoinen)") },
-                singleLine = true
-            )
-        },
-        confirmButton = {
-            Button(onClick = { viewModel.logWorkout(presetName) }) {
-                Text("Tallenna")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { viewModel.resetWorkout() }) {
-                Text("Älä tallenna")
-            }
-        }
-    )
-}
-
-@Composable
 fun SoundNotSelectedDialog(viewModel: TimerViewModel) {
     AlertDialog(
         onDismissRequest = { viewModel.hideSoundNotSelectedError() },
         title = { Text("Virhe") },
-        text = { Text("Valitse ääni ennen ajastimen käynnistämistä.") },
+        text = { Text("Valitse ääni ennen kuin jatkat.") },
         confirmButton = {
             Button(onClick = { viewModel.hideSoundNotSelectedError() }) {
                 Text("OK")

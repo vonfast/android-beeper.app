@@ -64,6 +64,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startDefiningWorkout() {
+        if (_uiState.value.selectedSoundUri == null) {
+            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
+            return
+        }
         _showNameForNewWorkoutDialog.value = true
     }
 
@@ -149,7 +153,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             override fun onFinish() {
-                _uiState.value = _uiState.value.copy(isRunning = false, isFinished = true, remainingTotalTime = 0L, currentPhaseName = "Valmis!", remainingTimeInPhase = 0L, showLogWorkoutDialog = true)
+                _uiState.value.loadedPresetName?.let { name ->
+                    logWorkout(name)
+                }
+                _uiState.value = _uiState.value.copy(isRunning = false, isFinished = true, remainingTotalTime = 0L, currentPhaseName = "Valmis!", remainingTimeInPhase = 0L)
             }
         }.start()
     }
@@ -213,6 +220,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun showLoadDialog() {
+        if (_uiState.value.selectedSoundUri == null) {
+            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
+            return
+        }
         _uiState.value = _uiState.value.copy(showLoadDialog = true)
     }
 
@@ -221,6 +232,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun showHistoryDialog() {
+        if (_uiState.value.selectedSoundUri == null) {
+            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
+            return
+        }
         _uiState.value = _uiState.value.copy(showHistoryDialog = true)
     }
 
@@ -232,11 +247,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(showSoundNotSelectedError = false)
     }
 
-    fun logWorkout(presetName: String) {
+    private fun logWorkout(name: String) {
         val intervals = _uiState.value.intervalsInSeconds
         val rounds = _uiState.value.rounds
-        saveWorkout(presetName, intervals, rounds)
-        _uiState.value = _uiState.value.copy(showLogWorkoutDialog = false)
+        saveWorkout(name, intervals, rounds)
         resetWorkout()
     }
 
@@ -302,10 +316,8 @@ data class TimerUiState(
     val remainingTotalTime: Long = 0L,
 
     val isRunning: Boolean = false,
-    val showSaveDialog: Boolean = false,
     val showLoadDialog: Boolean = false,
     val showHistoryDialog: Boolean = false,
-    val showLogWorkoutDialog: Boolean = false,
     val loadedPresetName: String? = null,
     val selectedSoundUri: Uri? = null,
     val showSoundNotSelectedError: Boolean = false
