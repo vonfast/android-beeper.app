@@ -1,6 +1,5 @@
 package com.example.piippari
 
-import android.app.Activity
 import android.app.AlarmManager
 import android.content.Context.ALARM_SERVICE
 import android.content.Intent
