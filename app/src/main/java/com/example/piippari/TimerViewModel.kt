@@ -94,14 +94,18 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setIntervalMinutesInput(index: Int, input: String) {
-        val newList = _uiState.value.intervalMinutesInput.toMutableList()
-        newList[index] = input.filter { it.isDigit() }
-        _uiState.value = _uiState.value.copy(intervalMinutesInput = newList)
+        if (input.isEmpty() || input.all { it.isDigit() }) {
+            val newList = _uiState.value.intervalMinutesInput.toMutableList()
+            newList[index] = input
+            _uiState.value = _uiState.value.copy(intervalMinutesInput = newList)
+        }
     }
     fun setIntervalSecondsInput(index: Int, input: String) {
-        val newList = _uiState.value.intervalSecondsInput.toMutableList()
-        newList[index] = input.filter { it.isDigit() }
-        _uiState.value = _uiState.value.copy(intervalSecondsInput = newList)
+        if (input.isEmpty() || (input.all { it.isDigit() } && input.toIntOrNull()?.let { it <= 59 } == true)) {
+            val newList = _uiState.value.intervalSecondsInput.toMutableList()
+            newList[index] = input
+            _uiState.value = _uiState.value.copy(intervalSecondsInput = newList)
+        }
     }
 
     fun setRoundsInput(input: String) {
