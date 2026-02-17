@@ -173,6 +173,7 @@ fun WorkoutScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val allWorkouts by viewModel.allWorkouts.collectAsState(initial = emptyList())
+    val showNameForNewWorkoutDialog by viewModel.showNameForNewWorkoutDialog.collectAsState()
 
     Column(
         modifier = Modifier
@@ -190,6 +191,10 @@ fun WorkoutScreen(
     }
 
     // Dialogit
+    if (showNameForNewWorkoutDialog) {
+        NewWorkoutNameDialog(viewModel)
+    }
+
     if (uiState.showSaveDialog) {
         SavePresetDialog(viewModel)
     }
@@ -329,7 +334,7 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Määritä harjoitus",
+            text = "Määritä harjoitus: ${uiState.loadedPresetName}",
             style = MaterialTheme.typography.headlineSmall
         )
         Spacer(modifier = Modifier.height(16.dp))
@@ -367,8 +372,8 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         Spacer(modifier = Modifier.height(32.dp))
 
         Row {
-            Button(onClick = { viewModel.confirmWorkout() }) {
-                Text("Vahvista")
+            Button(onClick = { uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } }) {
+                Text("Tallenna")
             }
             Spacer(modifier = Modifier.width(16.dp))
             Button(onClick = { viewModel.cancelDefiningWorkout() }) {
@@ -376,6 +381,39 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             }
         }
     }
+}
+
+@Composable
+fun NewWorkoutNameDialog(viewModel: TimerViewModel) {
+    var workoutName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = { viewModel.cancelNameNewWorkout() },
+        title = { Text("Uusi harjoitus") },
+        text = {
+            OutlinedTextField(
+                value = workoutName,
+                onValueChange = { workoutName = it },
+                label = { Text("Harjoituksen nimi") },
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    viewModel.nameNewWorkout(workoutName)
+                },
+                enabled = workoutName.isNotBlank()
+            ) {
+                Text("Luo")
+            }
+        },
+        dismissButton = {
+            Button(onClick = { viewModel.cancelNameNewWorkout() }) {
+                Text("Peruuta")
+            }
+        }
+    )
 }
 
 @Composable
@@ -395,10 +433,6 @@ fun WorkoutReady(uiState: TimerUiState, viewModel: TimerViewModel) {
         Spacer(modifier = Modifier.height(32.dp))
         Button(onClick = { viewModel.startWorkout() }) {
             Text("Aloita")
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = { viewModel.showSaveDialog() }) {
-            Text("Tallenna")
         }
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = { viewModel.resetWorkout() }) {

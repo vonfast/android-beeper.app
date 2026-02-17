@@ -33,6 +33,9 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     private val _closeAppEvent = MutableSharedFlow<Unit>()
     val closeAppEvent = _closeAppEvent.asSharedFlow()
 
+    private val _showNameForNewWorkoutDialog = MutableStateFlow(false)
+    val showNameForNewWorkoutDialog = _showNameForNewWorkoutDialog.asStateFlow()
+
     val allWorkouts: Flow<List<Workout>>
 
     init {
@@ -61,7 +64,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startDefiningWorkout() {
-        _uiState.value = _uiState.value.copy(isDefiningWorkout = true)
+        _showNameForNewWorkoutDialog.value = true
     }
 
     fun cancelDefiningWorkout() {
@@ -90,7 +93,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(roundsInput = input.filter { it.isDigit() })
     }
 
-    fun confirmWorkout() {
+    fun confirmWorkout(name: String) {
         val numberOfIntervals = _uiState.value.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
         val intervals = List(numberOfIntervals) { i ->
             (_uiState.value.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (_uiState.value.intervalSecondsInput[i].toIntOrNull() ?: 0)
@@ -98,6 +101,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         val rounds = _uiState.value.roundsInput.toIntOrNull() ?: 0
 
         if (rounds > 0 && intervals.any { it > 0 }) {
+            saveWorkout(name, intervals, rounds)
             val totalTime = intervals.sum() * rounds
             _uiState.value = _uiState.value.copy(
                 isDefiningWorkout = false,
@@ -107,7 +111,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
                 rounds = rounds,
                 totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong()),
                 numberOfIntervals = numberOfIntervals,
-                loadedPresetName = null // Nollaa ladatun esiasetuksen nimi
+                loadedPresetName = name
             )
         }
     }
@@ -245,13 +249,13 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun savePreset(presetName: String) {
-        val numberOfIntervals = _uiState.value.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
-        val intervals = List(numberOfIntervals) { i ->
-            (_uiState.value.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (_uiState.value.intervalSecondsInput[i].toIntOrNull() ?: 0)
-        }
-        val rounds = _uiState.value.roundsInput.toIntOrNull() ?: 0
+        val intervals = _uiState.value.intervalsInSeconds
+        val rounds = _uiState.value.rounds
         saveWorkout(presetName, intervals, rounds)
-        _uiState.value = _uiState.value.copy(showSaveDialog = false)
+        _uiState.value = _uiState.value.copy(
+            showSaveDialog = false,
+            isWorkoutDefined = true
+        )
     }
 
     fun loadPreset(workout: Workout) {
@@ -285,6 +289,15 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSelectedSoundUri(uri: Uri?) {
         _uiState.value = _uiState.value.copy(selectedSoundUri = uri, showSoundNotSelectedError = false)
+    }
+
+    fun nameNewWorkout(name: String) {
+        _showNameForNewWorkoutDialog.value = false
+        _uiState.value = _uiState.value.copy(isDefiningWorkout = true, loadedPresetName = name)
+    }
+
+    fun cancelNameNewWorkout() {
+        _showNameForNewWorkoutDialog.value = false
     }
 }
 
