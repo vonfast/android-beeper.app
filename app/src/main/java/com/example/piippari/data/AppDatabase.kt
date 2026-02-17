@@ -35,11 +35,13 @@ abstract class AppDatabase : RoomDatabase() {
 
 class Converters {
     @TypeConverter
+    @Suppress("unused")
     fun fromIntList(value: List<Int>): String {
         return Gson().toJson(value)
     }
 
     @TypeConverter
+    @Suppress("unused")
     fun toIntList(value: String): List<Int> {
         val listType = object : TypeToken<List<Int>>() {}.type
         return Gson().fromJson(value, listType)
