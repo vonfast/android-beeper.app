@@ -196,7 +196,6 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 
     when (uiState.currentInputStep) {
         0 -> TimeInputStep(
-            uiState = uiState,
             label = "Lämmittely",
             minutesValue = uiState.warmupMinutesInput,
             onMinutesChange = { viewModel.setWarmupMinutesInput(it) },
@@ -213,7 +212,6 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         in 2 until 2 + numberOfIntervals -> {
             val intervalIndex = uiState.currentInputStep - 2
             TimeInputStep(
-                uiState = uiState,
                 label = "Intervalli ${intervalIndex + 1}",
                 minutesValue = uiState.intervalMinutesInput[intervalIndex],
                 onMinutesChange = { viewModel.setIntervalMinutesInput(intervalIndex, it) },
@@ -231,7 +229,6 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             onBack = { viewModel.previousInputStep() }
         )
         3 + numberOfIntervals -> TimeInputStep(
-            uiState = uiState,
             label = "Jäähdyttely",
             minutesValue = uiState.cooldownMinutesInput,
             onMinutesChange = { viewModel.setCooldownMinutesInput(it) },
@@ -290,7 +287,7 @@ fun NumberOfIntervalsStep(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.width(100.dp),
             singleLine = true,
-            isError = value.toIntOrNull()?.let { it < 2 || it > 6 } ?: false
+            isError = value.toIntOrNull()?.let { it !in 2..6 } ?: value.isNotEmpty()
         )
         Spacer(modifier = Modifier.height(16.dp))
         Row {
@@ -310,7 +307,6 @@ fun NumberOfIntervalsStep(
 
 @Composable
 fun TimeInputStep(
-    uiState: TimerUiState,
     label: String,
     minutesValue: String,
     onMinutesChange: (String) -> Unit,
