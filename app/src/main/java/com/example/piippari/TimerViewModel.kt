@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 data class WorkoutPreset(val name: String, val intervalsInSeconds: List<Int>, val rounds: Int, val soundUri: String?)
-data class WorkoutLog(val timestamp: Long, val totalDuration: Int, val presetName: String?)
+data class WorkoutRecord(val timestamp: Long, val totalTimeSeconds: Int, val presetName: String? = null)
 
 class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -37,7 +37,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     init {
         _uiState.value = _uiState.value.copy(
             presets = repository.loadPresets(),
-            history = repository.loadHistory()
+            workoutHistory = repository.loadHistory()
         )
     }
 
@@ -45,6 +45,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _closeAppEvent.emit(Unit)
         }
+    }
+
+    fun startDefiningWorkout() {
+        _uiState.value = _uiState.value.copy(isDefiningWorkout = true)
+    }
+
+    fun cancelDefiningWorkout() {
+        _uiState.value = _uiState.value.copy(isDefiningWorkout = false)
     }
 
     fun setNumberOfIntervalsInput(input: String) {
@@ -79,6 +87,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         if (rounds > 0 && intervals.any { it > 0 }) {
             val totalTime = intervals.sum() * rounds
             _uiState.value = _uiState.value.copy(
+                isDefiningWorkout = false,
                 isWorkoutDefined = true,
                 isFinished = false,
                 intervalsInSeconds = intervals,
@@ -117,7 +126,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             override fun onFinish() {
-                _uiState.value = _uiState.value.copy(isRunning = false, isFinished = true, showLogWorkoutDialog = true, remainingTotalTime = 0L, currentPhaseName = "Valmis!", remainingTimeInPhase = 0L)
+                logWorkout((_uiState.value.totalWorkoutTime / 1000).toInt())
+                _uiState.value = _uiState.value.copy(isRunning = false, isFinished = true, remainingTotalTime = 0L, currentPhaseName = "Valmis!", remainingTimeInPhase = 0L)
             }
         }.start()
     }
@@ -177,7 +187,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         stopWorkout()
         _uiState.value = TimerUiState().copy(
             presets = repository.loadPresets(),
-            history = repository.loadHistory()
+            workoutHistory = repository.loadHistory(),
+            selectedSoundUri = _uiState.value.selectedSoundUri // säilytä valittu ääni
         )
     }
 
@@ -198,35 +209,36 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun showHistoryDialog() {
-        _uiState.value = _uiState.value.copy(showHistoryDialog = true)
+        _uiState.value = _uiState.value.copy(showHistoryDialog = true, workoutHistory = repository.loadHistory())
     }
 
     fun hideHistoryDialog() {
         _uiState.value = _uiState.value.copy(showHistoryDialog = false)
     }
 
-    fun logWorkoutConfirmation(save: Boolean) {
-        if (save) {
-            logWorkout()
-        }
+    fun showLogWorkoutDialog() {
+        _uiState.value = _uiState.value.copy(showLogWorkoutDialog = true)
+    }
+
+    fun hideLogWorkoutDialog() {
         _uiState.value = _uiState.value.copy(showLogWorkoutDialog = false)
     }
 
-    private fun logWorkout() {
-        val newLog = WorkoutLog(
+    fun logWorkout(totalTimeSeconds: Int) {
+        val newRecord = WorkoutRecord(
             timestamp = System.currentTimeMillis(),
-            totalDuration = (_uiState.value.totalWorkoutTime / 1000).toInt(),
+            totalTimeSeconds = totalTimeSeconds,
             presetName = _uiState.value.loadedPresetName
         )
-        val updatedHistory = _uiState.value.history + newLog
+        val updatedHistory = _uiState.value.workoutHistory + newRecord
         repository.saveHistory(updatedHistory)
-        _uiState.value = _uiState.value.copy(history = updatedHistory)
+        _uiState.value = _uiState.value.copy(workoutHistory = updatedHistory, showLogWorkoutDialog = false)
     }
 
-    fun deleteHistoryLog(log: WorkoutLog) {
-        val updatedHistory = _uiState.value.history.filterNot { it.timestamp == log.timestamp }
-        repository.saveHistory(updatedHistory)
-        _uiState.value = _uiState.value.copy(history = updatedHistory)
+    fun deletePreset(presetName: String) {
+        val updatedPresets = _uiState.value.presets.filterNot { it.name == presetName }
+        repository.savePresets(updatedPresets)
+        _uiState.value = _uiState.value.copy(presets = updatedPresets)
     }
 
     fun savePreset(presetName: String) {
@@ -239,7 +251,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             rounds = _uiState.value.roundsInput.toIntOrNull() ?: 0,
             soundUri = _uiState.value.selectedSoundUri?.toString()
         )
-        val updatedPresets = _uiState.value.presets + newPreset
+        val updatedPresets = _uiState.value.presets.filterNot { it.name == presetName } + newPreset
         repository.savePresets(updatedPresets)
         _uiState.value = _uiState.value.copy(
             presets = updatedPresets,
@@ -264,6 +276,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             numberOfIntervalsInput = preset.intervalsInSeconds.size.toString(),
             numberOfIntervals = preset.intervalsInSeconds.size,
             roundsInput = preset.rounds.toString(),
+            isDefiningWorkout = false,
             isWorkoutDefined = true,
             showLoadDialog = false,
             selectedSoundUri = preset.soundUri?.toUri(),
@@ -276,18 +289,13 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun deletePreset(preset: WorkoutPreset) {
-        val updatedPresets = _uiState.value.presets.filterNot { it.name == preset.name }
-        repository.savePresets(updatedPresets)
-        _uiState.value = _uiState.value.copy(presets = updatedPresets)
-    }
-
     fun setSelectedSoundUri(uri: Uri?) {
         _uiState.value = _uiState.value.copy(selectedSoundUri = uri)
     }
 }
 
 data class TimerUiState(
+    val isDefiningWorkout: Boolean = false,
     val numberOfIntervalsInput: String = "2",
     val intervalMinutesInput: List<String> = List(6) { "" },
     val intervalSecondsInput: List<String> = List(6) { "" },
@@ -306,7 +314,7 @@ data class TimerUiState(
 
     val isRunning: Boolean = false,
     val presets: List<WorkoutPreset> = emptyList(),
-    val history: List<WorkoutLog> = emptyList(),
+    val workoutHistory: List<WorkoutRecord> = emptyList(),
     val showSaveDialog: Boolean = false,
     val showLoadDialog: Boolean = false,
     val showHistoryDialog: Boolean = false,

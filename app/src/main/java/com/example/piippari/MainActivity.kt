@@ -158,10 +158,11 @@ fun WorkoutScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         when {
-            !uiState.isWorkoutDefined -> WorkoutDefinition(uiState, viewModel)
+            uiState.isDefiningWorkout -> WorkoutDefinition(uiState, viewModel)
+            !uiState.isWorkoutDefined -> StartScreen(uiState, viewModel, ringtonePickerLauncher)
             uiState.isRunning -> WorkoutInProgress(uiState, viewModel)
             uiState.isFinished -> WorkoutSummary(viewModel)
-            else -> WorkoutReady(uiState, viewModel, ringtonePickerLauncher)
+            else -> WorkoutReady(uiState, viewModel)
         }
     }
 
@@ -180,6 +181,73 @@ fun WorkoutScreen(
 
     if (uiState.showLogWorkoutDialog) {
         LogWorkoutDialog(viewModel)
+    }
+}
+
+@Composable
+fun StartScreen(
+    uiState: TimerUiState,
+    viewModel: TimerViewModel,
+    ringtonePickerLauncher: ActivityResultLauncher<Intent>
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Button(
+            onClick = { viewModel.startDefiningWorkout() },
+            modifier = Modifier.semantics { contentDescription = "Luo uusi harjoitus" }
+        ) {
+            Text("Uusi harjoitus")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = { viewModel.showLoadDialog() },
+            modifier = Modifier.semantics { contentDescription = "Lataa aiemmin tallennettu harjoitus" }
+        ) {
+            Text("Lataa harjoitus")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = { viewModel.showHistoryDialog() },
+            modifier = Modifier.semantics { contentDescription = "Näytä harjoitushistoria" }
+        ) {
+            Text("Historia")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = {
+                try {
+                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Valitse hälytysääni")
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uiState.selectedSoundUri)
+                    }
+                    ringtonePickerLauncher.launch(intent)
+                } catch (_: Exception) { }
+            },
+            modifier = Modifier.semantics { contentDescription = "Valitse hälytysääni" }
+        ) {
+            Text("Valitse ääni")
+        }
+
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = { viewModel.onCloseApp() },
+            modifier = Modifier.semantics { contentDescription = "Sulje sovellus" }
+        ) {
+            Text("Sulje sovellus")
+        }
     }
 }
 
@@ -272,38 +340,19 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
                     (uiState.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (uiState.intervalSecondsInput[i].toIntOrNull() ?: 0)
                 }.any { it > 0 }
 
-        Button(
-            onClick = { viewModel.confirmWorkout() },
-            enabled = canConfirm
-        ) {
-            Text("Vahvista")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.showLoadDialog() },
-            modifier = Modifier.semantics { contentDescription = "Lataa aiemmin tallennettu harjoitus" }
-        ) {
-            Text("Lataa harjoitus")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.showHistoryDialog() },
-            modifier = Modifier.semantics { contentDescription = "Näytä harjoitushistoria" }
-        ) {
-            Text("Historia")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.onCloseApp() },
-            modifier = Modifier.semantics { contentDescription = "Sulje sovellus" }
-        ) {
-            Text("Sulje sovellus")
+        Row {
+            Button(
+                onClick = { viewModel.cancelDefiningWorkout() },
+            ) {
+                Text("Takaisin")
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Button(
+                onClick = { viewModel.confirmWorkout() },
+                enabled = canConfirm
+            ) {
+                Text("Vahvista")
+            }
         }
     }
 }
@@ -311,8 +360,7 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 @Composable
 fun WorkoutReady(
     uiState: TimerUiState,
-    viewModel: TimerViewModel,
-    ringtonePickerLauncher: ActivityResultLauncher<Intent>
+    viewModel: TimerViewModel
 ) {
     Text(
         text = "Harjoitus valmiina",
@@ -347,25 +395,6 @@ fun WorkoutReady(
         modifier = Modifier.semantics { contentDescription = "Käynnistä harjoitus" }
     ) {
         Text("Käynnistä harjoitus")
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = {
-            try {
-                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Valitse hälytysääni")
-                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uiState.selectedSoundUri)
-                }
-                ringtonePickerLauncher.launch(intent)
-            } catch (_: Exception) { }
-        },
-        modifier = Modifier.semantics { contentDescription = "Valitse hälytysääni" }
-    ) {
-        Text("Valitse ääni")
     }
 
     Spacer(modifier = Modifier.height(16.dp))
@@ -488,30 +517,29 @@ fun LoadPresetDialog(viewModel: TimerViewModel) {
         onDismissRequest = { viewModel.hideLoadDialog() },
         title = { Text("Lataa harjoitus") },
         text = {
-            LazyColumn {
-                items(uiState.presets) { preset ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.loadPreset(preset) }
-                            .padding(8.dp)
-                            .semantics { contentDescription = "Lataa harjoitus: ${preset.name}" },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(preset.name)
-                        IconButton(
-                            onClick = { viewModel.deletePreset(preset) },
-                            modifier = Modifier.semantics { contentDescription = "Poista harjoitus: ${preset.name}" }
+            if (uiState.presets.isEmpty()) {
+                Text("Ei tallennettuja harjoituksia.")
+            } else {
+                LazyColumn {
+                    items(uiState.presets) { preset ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.loadPreset(preset) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Poista")
+                            Text(preset.name)
+                            IconButton(onClick = { viewModel.deletePreset(preset.name) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Poista ${preset.name}")
+                            }
                         }
                     }
                 }
             }
         },
-        confirmButton = { },
-        dismissButton = {
+        confirmButton = {
             Button(
                 onClick = { viewModel.hideLoadDialog() },
                 modifier = Modifier.semantics { contentDescription = "Sulje" }
@@ -530,37 +558,33 @@ fun HistoryDialog(viewModel: TimerViewModel) {
         onDismissRequest = { viewModel.hideHistoryDialog() },
         title = { Text("Harjoitushistoria") },
         text = {
-            LazyColumn {
-                items(uiState.history.sortedByDescending { it.timestamp }) { log ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(TimeFormatter.formatTimestamp(log.timestamp))
-                            Text("Kesto: ${TimeFormatter.format(log.totalDuration)}")
-                            log.presetName?.let { Text("Harjoitus: $it") }
-                        }
-                        IconButton(
-                            onClick = { viewModel.deleteHistoryLog(log) },
-                            modifier = Modifier.semantics { contentDescription = "Poista historiamerkintä: ${TimeFormatter.formatTimestamp(log.timestamp)}" }
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Poista")
+            if (uiState.workoutHistory.isEmpty()) {
+                Text("Ei harjoitushistoriaa.")
+            } else {
+                LazyColumn {
+                    items(uiState.workoutHistory) { record ->
+                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                            Text(
+                                "Päivämäärä: ${TimeFormatter.formatTimestamp(record.timestamp)}",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                "Kokonaisaika: ${TimeFormatter.format(record.totalTimeSeconds)}",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
                     }
                 }
             }
         },
-        confirmButton = { },
-        dismissButton = {
-            Button(
-                onClick = { viewModel.hideHistoryDialog() },
-                modifier = Modifier.semantics { contentDescription = "Sulje" }
-            ) {
+        confirmButton = {
+            Button(onClick = { viewModel.hideHistoryDialog() }) {
                 Text("Sulje")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { viewModel.showLogWorkoutDialog() }) {
+                Text("Kirjaa harjoitus")
             }
         }
     )
@@ -568,17 +592,51 @@ fun HistoryDialog(viewModel: TimerViewModel) {
 
 @Composable
 fun LogWorkoutDialog(viewModel: TimerViewModel) {
+    var minutes by remember { mutableStateOf("") }
+    var seconds by remember { mutableStateOf("") }
+
     AlertDialog(
-        onDismissRequest = { viewModel.logWorkoutConfirmation(false) },
-        title = { Text("Tallenna harjoitus historiaan?") },
+        onDismissRequest = { viewModel.hideLogWorkoutDialog() },
+        title = { Text("Kirjaa aiempi harjoitus") },
+        text = {
+            Column {
+                Text("Anna harjoituksen kesto:")
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = minutes,
+                        onValueChange = { value -> if (value.isEmpty() || value.all { it.isDigit() }) minutes = value },
+                        label = { Text("Minuutit") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = seconds,
+                        onValueChange = { value -> if (value.isEmpty() || (value.all { it.isDigit() } && value.toIntOrNull()?.let { it <= 59 } == true)) seconds = value },
+                        label = { Text("Sekunnit") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        },
         confirmButton = {
-            Button(onClick = { viewModel.logWorkoutConfirmation(true) }) {
-                Text("Kyllä")
+            Button(
+                onClick = {
+                    val totalSeconds = (minutes.toIntOrNull() ?: 0) * 60 + (seconds.toIntOrNull() ?: 0)
+                    if (totalSeconds > 0) {
+                        viewModel.logWorkout(totalSeconds)
+                    }
+                },
+                enabled = (minutes.toIntOrNull() ?: 0) > 0 || (seconds.toIntOrNull() ?: 0) > 0
+            ) {
+                Text("Tallenna")
             }
         },
         dismissButton = {
-            Button(onClick = { viewModel.logWorkoutConfirmation(false) }) {
-                Text("Ei")
+            Button(onClick = { viewModel.hideLogWorkoutDialog() }) {
+                Text("Peruuta")
             }
         }
     )
