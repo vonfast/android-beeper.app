@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -183,7 +184,12 @@ fun WorkoutScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         when {
-            uiState.isDefiningWorkout -> WorkoutDefinition(uiState, viewModel)
+            uiState.isDefiningWorkout -> {
+                BackHandler {
+                    viewModel.cancelDefiningWorkout()
+                }
+                WorkoutDefinition(uiState, viewModel)
+            }
             !uiState.isWorkoutDefined -> StartScreen(uiState, viewModel, ringtonePickerLauncher)
             uiState.isRunning -> WorkoutInProgress(uiState, viewModel)
             uiState.isFinished -> WorkoutSummary(viewModel)
