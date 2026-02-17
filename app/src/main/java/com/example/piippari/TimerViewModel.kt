@@ -212,10 +212,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun showSaveDialog() {
-        _uiState.value = _uiState.value.copy(showSaveDialog = true)
-    }
-
     fun hideSaveDialog() {
         _uiState.value = _uiState.value.copy(showSaveDialog = false)
     }

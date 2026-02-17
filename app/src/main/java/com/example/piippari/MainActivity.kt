@@ -195,10 +195,6 @@ fun WorkoutScreen(
         NewWorkoutNameDialog(viewModel)
     }
 
-    if (uiState.showSaveDialog) {
-        SavePresetDialog(viewModel)
-    }
-
     if (uiState.showLoadDialog) {
         LoadPresetDialog(viewModel, allWorkouts)
     }
@@ -469,39 +465,6 @@ fun WorkoutSummary() {
     ) {
         Text("Harjoitus valmis!", style = MaterialTheme.typography.headlineMedium)
     }
-}
-
-@Composable
-fun SavePresetDialog(viewModel: TimerViewModel) {
-    var presetName by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = { viewModel.hideSaveDialog() },
-        title = { Text("Tallenna harjoitus") },
-        text = {
-            OutlinedTextField(
-                value = presetName,
-                onValueChange = { presetName = it },
-                label = { Text("Harjoituksen nimi") },
-                singleLine = true
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    viewModel.savePreset(presetName)
-                },
-                enabled = presetName.isNotBlank()
-            ) {
-                Text("Tallenna")
-            }
-        },
-        dismissButton = {
-            Button(onClick = { viewModel.hideSaveDialog() }) {
-                Text("Peruuta")
-            }
-        }
-    )
 }
 
 @Composable
