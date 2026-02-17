@@ -93,7 +93,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
                 intervalsInSeconds = intervals,
                 rounds = rounds,
                 totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong()),
-                numberOfIntervals = numberOfIntervals
+                numberOfIntervals = numberOfIntervals,
+                loadedPresetName = null // Nollaa ladatun esiasetuksen nimi
             )
         }
     }
@@ -215,24 +216,17 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(showHistoryDialog = false)
     }
 
-    fun showLogWorkoutDialog() {
-        _uiState.value = _uiState.value.copy(showLogWorkoutDialog = true)
-    }
-
-    fun hideLogWorkoutDialog() {
-        _uiState.value = _uiState.value.copy(showLogWorkoutDialog = false)
-    }
-
-    fun logWorkout() {
+    fun logWorkout(presetName: String?) {
         val totalTimeSeconds = (_uiState.value.totalWorkoutTime / 1000).toInt()
         val newRecord = WorkoutRecord(
             timestamp = System.currentTimeMillis(),
             totalTimeSeconds = totalTimeSeconds,
-            presetName = _uiState.value.loadedPresetName
+            presetName = presetName
         )
         val updatedHistory = _uiState.value.workoutHistory + newRecord
         repository.saveHistory(updatedHistory)
         _uiState.value = _uiState.value.copy(workoutHistory = updatedHistory, showLogWorkoutDialog = false)
+        resetWorkout()
     }
 
     fun deleteHistoryRecord(timestamp: Long) {

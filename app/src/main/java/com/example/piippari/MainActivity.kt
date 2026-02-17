@@ -161,7 +161,7 @@ fun WorkoutScreen(
             uiState.isDefiningWorkout -> WorkoutDefinition(uiState, viewModel)
             !uiState.isWorkoutDefined -> StartScreen(uiState, viewModel, ringtonePickerLauncher)
             uiState.isRunning -> WorkoutInProgress(uiState, viewModel)
-            uiState.isFinished -> WorkoutSummary(viewModel)
+            uiState.isFinished -> WorkoutSummary()
             else -> WorkoutReady(uiState, viewModel)
         }
     }
@@ -180,7 +180,7 @@ fun WorkoutScreen(
     }
 
     if (uiState.showLogWorkoutDialog) {
-        ConfirmLogWorkoutDialog(viewModel)
+        ConfirmLogWorkoutDialog(viewModel, uiState)
     }
 }
 
@@ -459,19 +459,13 @@ fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
 }
 
 @Composable
-fun WorkoutSummary(viewModel: TimerViewModel) {
+fun WorkoutSummary() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = "Harjoitus suoritettu!",
             style = MaterialTheme.typography.headlineMedium
         )
         Spacer(modifier = Modifier.height(32.dp))
-        Button(
-            onClick = { viewModel.resetWorkout() },
-            modifier = Modifier.semantics { contentDescription = "Palaa aloitusnäyttöön" }
-        ) {
-            Text("Uusi harjoitus")
-        }
     }
 }
 
@@ -567,7 +561,7 @@ fun HistoryDialog(viewModel: TimerViewModel) {
                 Text("Ei harjoitushistoriaa.")
             } else {
                 LazyColumn {
-                    items(uiState.workoutHistory) { record ->
+                    items(uiState.workoutHistory.sortedByDescending { it.timestamp }) { record ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -603,34 +597,43 @@ fun HistoryDialog(viewModel: TimerViewModel) {
             Button(onClick = { viewModel.hideHistoryDialog() }) {
                 Text("Sulje")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = { viewModel.showLogWorkoutDialog() }) {
-                Text("Kirjaa harjoitus")
-            }
         }
     )
 }
 
 @Composable
-fun ConfirmLogWorkoutDialog(viewModel: TimerViewModel) {
+fun ConfirmLogWorkoutDialog(viewModel: TimerViewModel, uiState: TimerUiState) {
+    var presetName by remember { mutableStateOf("") }
+
     AlertDialog(
-        onDismissRequest = { viewModel.hideLogWorkoutDialog() },
+        onDismissRequest = { viewModel.resetWorkout() },
         title = { Text("Tallenna harjoitus") },
-        text = { Text("Haluatko tallentaa harjoituksen historiaan?") },
+        text = {
+            if (uiState.loadedPresetName == null) {
+                Column {
+                    Text("Haluatko tallentaa harjoituksen historiaan?")
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = presetName,
+                        onValueChange = { presetName = it },
+                        label = { Text("Harjoituksen nimi (valinnainen)") },
+                        modifier = Modifier.semantics { contentDescription = "Harjoituksen nimi" }
+                    )
+                }
+            } else {
+                Text("Haluatko tallentaa harjoituksen '${uiState.loadedPresetName}' historiaan?")
+            }
+        },
         confirmButton = {
             Button(
-                onClick = { viewModel.logWorkout() }
+                onClick = { viewModel.logWorkout(presetName.takeIf { it.isNotBlank() } ?: uiState.loadedPresetName) }
             ) {
                 Text("Tallenna")
             }
         },
         dismissButton = {
             Button(
-                onClick = {
-                    viewModel.hideLogWorkoutDialog()
-                    viewModel.resetWorkout()
-                }
+                onClick = { viewModel.resetWorkout() }
             ) {
                 Text("Hylkää")
             }
