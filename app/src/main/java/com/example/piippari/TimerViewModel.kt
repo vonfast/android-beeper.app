@@ -126,8 +126,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             override fun onFinish() {
-                logWorkout((_uiState.value.totalWorkoutTime / 1000).toInt())
-                _uiState.value = _uiState.value.copy(isRunning = false, isFinished = true, remainingTotalTime = 0L, currentPhaseName = "Valmis!", remainingTimeInPhase = 0L)
+                _uiState.value = _uiState.value.copy(isRunning = false, isFinished = true, remainingTotalTime = 0L, currentPhaseName = "Valmis!", remainingTimeInPhase = 0L, showLogWorkoutDialog = true)
             }
         }.start()
     }
@@ -224,7 +223,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(showLogWorkoutDialog = false)
     }
 
-    fun logWorkout(totalTimeSeconds: Int) {
+    fun logWorkout() {
+        val totalTimeSeconds = (_uiState.value.totalWorkoutTime / 1000).toInt()
         val newRecord = WorkoutRecord(
             timestamp = System.currentTimeMillis(),
             totalTimeSeconds = totalTimeSeconds,

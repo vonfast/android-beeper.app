@@ -180,7 +180,7 @@ fun WorkoutScreen(
     }
 
     if (uiState.showLogWorkoutDialog) {
-        LogWorkoutDialog(viewModel)
+        ConfirmLogWorkoutDialog(viewModel)
     }
 }
 
@@ -613,52 +613,26 @@ fun HistoryDialog(viewModel: TimerViewModel) {
 }
 
 @Composable
-fun LogWorkoutDialog(viewModel: TimerViewModel) {
-    var minutes by remember { mutableStateOf("") }
-    var seconds by remember { mutableStateOf("") }
-
+fun ConfirmLogWorkoutDialog(viewModel: TimerViewModel) {
     AlertDialog(
         onDismissRequest = { viewModel.hideLogWorkoutDialog() },
-        title = { Text("Kirjaa aiempi harjoitus") },
-        text = {
-            Column {
-                Text("Anna harjoituksen kesto:")
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = minutes,
-                        onValueChange = { value -> if (value.isEmpty() || value.all { it.isDigit() }) minutes = value },
-                        label = { Text("Minuutit") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    OutlinedTextField(
-                        value = seconds,
-                        onValueChange = { value -> if (value.isEmpty() || (value.all { it.isDigit() } && value.toIntOrNull()?.let { it <= 59 } == true)) seconds = value },
-                        label = { Text("Sekunnit") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        },
+        title = { Text("Tallenna harjoitus") },
+        text = { Text("Haluatko tallentaa harjoituksen historiaan?") },
         confirmButton = {
             Button(
-                onClick = {
-                    val totalSeconds = (minutes.toIntOrNull() ?: 0) * 60 + (seconds.toIntOrNull() ?: 0)
-                    if (totalSeconds > 0) {
-                        viewModel.logWorkout(totalSeconds)
-                    }
-                },
-                enabled = (minutes.toIntOrNull() ?: 0) > 0 || (seconds.toIntOrNull() ?: 0) > 0
+                onClick = { viewModel.logWorkout() }
             ) {
                 Text("Tallenna")
             }
         },
         dismissButton = {
-            Button(onClick = { viewModel.hideLogWorkoutDialog() }) {
-                Text("Peruuta")
+            Button(
+                onClick = {
+                    viewModel.hideLogWorkoutDialog()
+                    viewModel.resetWorkout()
+                }
+            ) {
+                Text("Hylkää")
             }
         }
     )
