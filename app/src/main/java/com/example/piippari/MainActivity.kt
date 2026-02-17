@@ -224,7 +224,6 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             )
         }
         2 + numberOfIntervals -> RoundsInputStep(
-            uiState = uiState,
             label = "Kierrokset",
             value = uiState.roundsInput,
             onValueChange = { viewModel.setRoundsInput(it) },
@@ -260,6 +259,15 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         modifier = Modifier.semantics { contentDescription = "Näytä harjoitushistoria" }
     ) {
         Text("Historia")
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Button(
+        onClick = { viewModel.onCloseApp() },
+        modifier = Modifier.semantics { contentDescription = "Sulje sovellus" }
+    ) {
+        Text("Sulje sovellus")
     }
 }
 @Composable
@@ -393,7 +401,6 @@ fun TimeInputStep(
 
 @Composable
 fun RoundsInputStep(
-    uiState: TimerUiState,
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
@@ -440,17 +447,13 @@ fun RoundsInputStep(
             }
 
             val isValid = value.toIntOrNull()?.let { it > 0 } == true
-            val numberOfIntervals = uiState.numberOfIntervalsInput.toIntOrNull() ?: 2
-            val isLastStep = uiState.currentInputStep >= 2 + numberOfIntervals
 
             Button(
                 onClick = onNext,
                 enabled = isValid,
-                modifier = Modifier.semantics {
-                    contentDescription = if (isLastStep) "Vahvista harjoitus" else "Siirry seuraavaan vaiheeseen"
-                }
+                modifier = Modifier.semantics { contentDescription = "Siirry seuraavaan vaiheeseen" }
             ) {
-                Text(if (isLastStep) "Vahvista" else "Seuraava")
+                Text("Seuraava")
             }
         }
     }
