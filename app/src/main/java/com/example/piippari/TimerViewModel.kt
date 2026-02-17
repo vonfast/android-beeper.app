@@ -235,6 +235,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(workoutHistory = updatedHistory, showLogWorkoutDialog = false)
     }
 
+    fun deleteHistoryRecord(timestamp: Long) {
+        val updatedHistory = _uiState.value.workoutHistory.filterNot { it.timestamp == timestamp }
+        repository.saveHistory(updatedHistory)
+        _uiState.value = _uiState.value.copy(workoutHistory = updatedHistory)
+    }
+
     fun deletePreset(presetName: String) {
         val updatedPresets = _uiState.value.presets.filterNot { it.name == presetName }
         repository.savePresets(updatedPresets)

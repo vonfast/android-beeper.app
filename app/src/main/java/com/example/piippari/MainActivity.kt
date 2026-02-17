@@ -244,6 +244,15 @@ fun StartScreen(
         ) {
             Text("Historia")
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = { viewModel.onCloseApp() },
+            modifier = Modifier.semantics { contentDescription = "Sulje sovellus" }
+        ) {
+            Text("Sulje sovellus")
+        }
     }
 }
 
@@ -559,15 +568,32 @@ fun HistoryDialog(viewModel: TimerViewModel) {
             } else {
                 LazyColumn {
                     items(uiState.workoutHistory) { record ->
-                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                            Text(
-                                "Päivämäärä: ${TimeFormatter.formatTimestamp(record.timestamp)}",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                "Kokonaisaika: ${TimeFormatter.format(record.totalTimeSeconds)}",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(
+                                    "Päivämäärä: ${TimeFormatter.formatTimestamp(record.timestamp)}",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    "Kokonaisaika: ${TimeFormatter.format(record.totalTimeSeconds)}",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                record.presetName?.let {
+                                    Text(
+                                        "Treeni: $it",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { viewModel.deleteHistoryRecord(record.timestamp) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
+                            }
                         }
                     }
                 }
