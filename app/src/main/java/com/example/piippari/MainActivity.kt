@@ -195,6 +195,31 @@ fun StartScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        Text(
+            text = "HIIT-Piippari",
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier.padding(bottom = 32.dp)
+        )
+
+        Button(
+            onClick = {
+                try {
+                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Valitse hälytysääni")
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uiState.selectedSoundUri)
+                    }
+                    ringtonePickerLauncher.launch(intent)
+                } catch (_: Exception) { }
+            },
+            modifier = Modifier.semantics { contentDescription = "Valitse hälytysääni" }
+        ) {
+            Text("Valitse ääni")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         Button(
             onClick = { viewModel.startDefiningWorkout() },
             modifier = Modifier.semantics { contentDescription = "Luo uusi harjoitus" }
@@ -218,35 +243,6 @@ fun StartScreen(
             modifier = Modifier.semantics { contentDescription = "Näytä harjoitushistoria" }
         ) {
             Text("Historia")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = {
-                try {
-                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Valitse hälytysääni")
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uiState.selectedSoundUri)
-                    }
-                    ringtonePickerLauncher.launch(intent)
-                } catch (_: Exception) { }
-            },
-            modifier = Modifier.semantics { contentDescription = "Valitse hälytysääni" }
-        ) {
-            Text("Valitse ääni")
-        }
-
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.onCloseApp() },
-            modifier = Modifier.semantics { contentDescription = "Sulje sovellus" }
-        ) {
-            Text("Sulje sovellus")
         }
     }
 }
