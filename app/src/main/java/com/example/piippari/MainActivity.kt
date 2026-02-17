@@ -28,12 +28,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -483,9 +479,6 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(workout.name)
-                        IconButton(onClick = { viewModel.deletePreset(workout.name) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
-                        }
                     }
                 }
             }
