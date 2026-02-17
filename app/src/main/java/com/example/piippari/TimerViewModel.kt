@@ -8,12 +8,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.CountDownTimer
-import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,8 +26,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     private var uiUpdateTimer: CountDownTimer? = null
     private val alarmManager = application.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
-    private val gson = Gson()
+    private val repository = WorkoutRepository(application)
 
     private val _uiState = MutableStateFlow(TimerUiState())
     val uiState: StateFlow<TimerUiState> = _uiState.asStateFlow()
@@ -39,8 +35,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     val closeAppEvent = _closeAppEvent.asSharedFlow()
 
     init {
-        loadPresets()
-        loadHistory()
+        _uiState.value = _uiState.value.copy(
+            presets = repository.loadPresets(),
+            history = repository.loadHistory()
+        )
     }
 
     fun onCloseApp() {
@@ -225,9 +223,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetWorkout() {
         stopWorkout()
-        _uiState.value = TimerUiState()
-        loadPresets()
-        loadHistory()
+        _uiState.value = TimerUiState().copy(
+            presets = repository.loadPresets(),
+            history = repository.loadHistory()
+        )
     }
     
     fun showSaveDialog() {
@@ -268,14 +267,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             presetName = _uiState.value.loadedPresetName
         )
         val updatedHistory = _uiState.value.history + newLog
+        repository.saveHistory(updatedHistory)
         _uiState.value = _uiState.value.copy(history = updatedHistory)
-        saveHistory()
     }
 
     fun deleteHistoryLog(log: WorkoutLog) {
         val updatedHistory = _uiState.value.history.filterNot { it.timestamp == log.timestamp }
+        repository.saveHistory(updatedHistory)
         _uiState.value = _uiState.value.copy(history = updatedHistory)
-        saveHistory()
     }
 
     fun savePreset(presetName: String) {
@@ -289,7 +288,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             soundUri = _uiState.value.selectedSoundUri?.toString()
         )
         val updatedPresets = _uiState.value.presets + newPreset
-        savePresetsToPrefs(updatedPresets)
+        repository.savePresets(updatedPresets)
         _uiState.value = _uiState.value.copy(
             presets = updatedPresets,
             showSaveDialog = false
@@ -326,44 +325,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deletePreset(preset: WorkoutPreset) {
         val updatedPresets = _uiState.value.presets.filterNot { it.name == preset.name }
-        savePresetsToPrefs(updatedPresets)
+        repository.savePresets(updatedPresets)
         _uiState.value = _uiState.value.copy(presets = updatedPresets)
     }
 
     fun setSelectedSoundUri(uri: Uri?) {
         _uiState.value = _uiState.value.copy(selectedSoundUri = uri)
-    }
-
-    private fun savePresetsToPrefs(presets: List<WorkoutPreset>) {
-        val prefs = getApplication<Application>().getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
-        val json = gson.toJson(presets)
-        prefs.edit {
-            putString(Prefs.PRESETS_KEY, json)
-        }
-    }
-
-    private fun loadPresets() {
-        val prefs = getApplication<Application>().getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
-        val json = prefs.getString(Prefs.PRESETS_KEY, null) ?: return
-        val type = object : TypeToken<List<WorkoutPreset>>() {}.type
-        val presets: List<WorkoutPreset> = gson.fromJson(json, type) ?: emptyList()
-        _uiState.value = _uiState.value.copy(presets = presets)
-    }
-    
-    private fun saveHistory() {
-        val prefs = getApplication<Application>().getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
-        val json = gson.toJson(_uiState.value.history)
-        prefs.edit {
-            putString(Prefs.HISTORY_KEY, json)
-        }
-    }
-
-    private fun loadHistory() {
-        val prefs = getApplication<Application>().getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
-        val json = prefs.getString(Prefs.HISTORY_KEY, null) ?: return
-        val type = object : TypeToken<List<WorkoutLog>>() {}.type
-        val history: List<WorkoutLog> = gson.fromJson(json, type) ?: emptyList()
-        _uiState.value = _uiState.value.copy(history = history)
     }
 }
 
