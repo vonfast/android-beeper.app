@@ -54,6 +54,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun deleteWorkout(workout: Workout) {
+        viewModelScope.launch {
+            repository.deleteWorkout(workout)
+        }
+    }
+
     fun startDefiningWorkout() {
         _uiState.value = _uiState.value.copy(isDefiningWorkout = true)
     }
