@@ -17,7 +17,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
@@ -65,14 +67,6 @@ object TimeFormatter {
         val seconds = totalSeconds % 60
         return "%02d:%02d".format(minutes, seconds)
     }
-}
-
-/**
- * Laajennusfunktio merkkijonon muuntamiseen sekunneiksi
- * Palauttaa null, jos muunnos epäonnistuu tai arvo on negatiivinen
- */
-fun String.toSecondsOrNull(): Int? {
-    return this.toIntOrNull()?.takeIf { it >= 0 }
 }
 
 class MainActivity : ComponentActivity() {
@@ -190,266 +184,126 @@ fun WorkoutScreen(
 }
 
 @Composable
-fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
-    val numberOfIntervals = uiState.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
-
-    when (uiState.currentInputStep) {
-        0 -> TimeInputStep(
-            label = "Lämmittely",
-            minutesValue = uiState.warmupMinutesInput,
-            onMinutesChange = { viewModel.setWarmupMinutesInput(it) },
-            secondsValue = uiState.warmupSecondsInput,
-            onSecondsChange = { viewModel.setWarmupSecondsInput(it) },
-            onNext = { viewModel.nextInputStep() }
-        )
-        1 -> NumberOfIntervalsStep(
-            value = uiState.numberOfIntervalsInput,
-            onValueChange = { viewModel.setNumberOfIntervalsInput(it) },
-            onNext = { viewModel.nextInputStep() },
-            onBack = { viewModel.previousInputStep() }
-        )
-        in 2 until 2 + numberOfIntervals -> {
-            val intervalIndex = uiState.currentInputStep - 2
-            TimeInputStep(
-                label = "Intervalli ${intervalIndex + 1}",
-                minutesValue = uiState.intervalMinutesInput[intervalIndex],
-                onMinutesChange = { viewModel.setIntervalMinutesInput(intervalIndex, it) },
-                secondsValue = uiState.intervalSecondsInput[intervalIndex],
-                onSecondsChange = { viewModel.setIntervalSecondsInput(intervalIndex, it) },
-                onNext = { viewModel.nextInputStep() },
-                onBack = { viewModel.previousInputStep() }
-            )
-        }
-        2 + numberOfIntervals -> RoundsInputStep(
-            label = "Kierrokset",
-            value = uiState.roundsInput,
-            onValueChange = { viewModel.setRoundsInput(it) },
-            onNext = { viewModel.nextInputStep() },
-            onBack = { viewModel.previousInputStep() }
-        )
-        3 + numberOfIntervals -> TimeInputStep(
-            label = "Jäähdyttely",
-            minutesValue = uiState.cooldownMinutesInput,
-            onMinutesChange = { viewModel.setCooldownMinutesInput(it) },
-            secondsValue = uiState.cooldownSecondsInput,
-            onSecondsChange = { viewModel.setCooldownSecondsInput(it) },
-            onNext = { viewModel.confirmWorkout() },
-            onBack = { viewModel.previousInputStep() },
-            isLastStep = true
-        )
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = { viewModel.showLoadDialog() },
-        modifier = Modifier.semantics { contentDescription = "Lataa aiemmin tallennettu harjoitus" }
-    ) {
-        Text("Lataa harjoitus")
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = { viewModel.showHistoryDialog() },
-        modifier = Modifier.semantics { contentDescription = "Näytä harjoitushistoria" }
-    ) {
-        Text("Historia")
-    }
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = { viewModel.onCloseApp() },
-        modifier = Modifier.semantics { contentDescription = "Sulje sovellus" }
-    ) {
-        Text("Sulje sovellus")
-    }
-}
-@Composable
-fun NumberOfIntervalsStep(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onNext: () -> Unit,
-    onBack: () -> Unit
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = "Intervallien lukumäärä",
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = { Text("2-6") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.width(100.dp),
-            singleLine = true,
-            isError = value.toIntOrNull()?.let { it !in 2..6 } ?: value.isNotEmpty()
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Row {
-            Button(onClick = onBack) {
-                Text("Takaisin")
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Button(
-                onClick = onNext,
-                enabled = value.toIntOrNull()?.let { it in 2..6 } ?: false
-            ) {
-                Text("Seuraava")
-            }
-        }
-    }
-}
-
-@Composable
-fun TimeInputStep(
+fun TimeInput(
     label: String,
     minutesValue: String,
     onMinutesChange: (String) -> Unit,
     secondsValue: String,
-    onSecondsChange: (String) -> Unit,
-    onNext: () -> Unit,
-    onBack: (() -> Unit)? = null,
-    isLastStep: Boolean = false
+    onSecondsChange: (String) -> Unit
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { contentDescription = label }
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
+        Text(text = label, style = MaterialTheme.typography.titleMedium)
+        Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = minutesValue,
-                onValueChange = { value ->
-                    if (value.isEmpty() || value.all { it.isDigit() }) {
-                        onMinutesChange(value)
-                    }
-                },
+                onValueChange = { value -> if (value.isEmpty() || value.all { it.isDigit() }) onMinutesChange(value) },
                 label = { Text("Min") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier
-                    .width(100.dp)
-                    .semantics { contentDescription = "Minuutit" },
+                modifier = Modifier.width(100.dp),
                 singleLine = true,
                 isError = minutesValue.isNotEmpty() && minutesValue.toIntOrNull() == null
             )
-
             Spacer(modifier = Modifier.width(8.dp))
             Text(":", style = MaterialTheme.typography.headlineMedium)
             Spacer(modifier = Modifier.width(8.dp))
-
             OutlinedTextField(
                 value = secondsValue,
-                onValueChange = { value ->
-                    if (value.isEmpty() || (value.all { it.isDigit() } &&
-                                value.toIntOrNull()?.let { it <= 59 } == true)) {
-                        onSecondsChange(value)
-                    }
-                },
+                onValueChange = { value -> if (value.isEmpty() || (value.all { it.isDigit() } && value.toIntOrNull()?.let { it <= 59 } == true)) onSecondsChange(value) },
                 label = { Text("Sek") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier
-                    .width(100.dp)
-                    .semantics { contentDescription = "Sekunnit" },
+                modifier = Modifier.width(100.dp),
                 singleLine = true,
-                isError = secondsValue.isNotEmpty() &&
-                        (secondsValue.toIntOrNull() == null ||
-                                secondsValue.toIntOrNull()?.let { it > 59 } == true)
+                isError = secondsValue.isNotEmpty() && (secondsValue.toIntOrNull() == null || secondsValue.toIntOrNull()?.let { it > 59 } == true)
             )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row {
-            onBack?.let {
-                Button(
-                    onClick = it,
-                    modifier = Modifier.semantics { contentDescription = "Palaa edelliseen vaiheeseen" }
-                ) {
-                    Text("Takaisin")
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-            }
-
-            val isValid = (minutesValue.toSecondsOrNull() != null || secondsValue.toSecondsOrNull() != null) &&
-                    (secondsValue.isEmpty() || (secondsValue.toIntOrNull()?.let { it <= 59 } ?: false))
-
-            Button(
-                onClick = onNext,
-                enabled = isValid,
-                modifier = Modifier.semantics {
-                    contentDescription = if (isLastStep) "Vahvista harjoitus" else "Siirry seuraavaan vaiheeseen"
-                }
-            ) {
-                Text(if (isLastStep) "Vahvista" else "Seuraava")
-            }
         }
     }
 }
 
 @Composable
-fun RoundsInputStep(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    onNext: () -> Unit,
-    onBack: (() -> Unit)? = null
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { contentDescription = label }
-        )
+fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
+    val numberOfIntervals = uiState.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
 
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Määritä harjoitus",
+            style = MaterialTheme.typography.headlineSmall
+        )
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
-            value = value,
-            onValueChange = { newValue ->
-                // Salli vain numerot ja vähintään 1
-                if (newValue.isEmpty() || (newValue.all { it.isDigit() } &&
-                            newValue.toIntOrNull()?.let { it > 0 } == true)) {
-                    onValueChange(newValue)
-                }
-            },
+            value = uiState.numberOfIntervalsInput,
+            onValueChange = { viewModel.setNumberOfIntervalsInput(it) },
+            label = { Text("Intervallien lukumäärä (2-6)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.width(200.dp),
+            singleLine = true,
+            isError = uiState.numberOfIntervalsInput.toIntOrNull()?.let { it !in 2..6 } ?: uiState.numberOfIntervalsInput.isNotEmpty()
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        for (index in 0 until numberOfIntervals) {
+            TimeInput(
+                label = "Intervalli ${index + 1}",
+                minutesValue = uiState.intervalMinutesInput[index],
+                onMinutesChange = { viewModel.setIntervalMinutesInput(index, it) },
+                secondsValue = uiState.intervalSecondsInput[index],
+                onSecondsChange = { viewModel.setIntervalSecondsInput(index, it) }
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        OutlinedTextField(
+            value = uiState.roundsInput,
+            onValueChange = { viewModel.setRoundsInput(it) },
             label = { Text("Kierrosten määrä") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.semantics { contentDescription = "Kierrosten määrä" },
             singleLine = true,
-            isError = value.isNotEmpty() &&
-                    (value.toIntOrNull() == null || value.toIntOrNull()?.let { it < 1 } == true)
+            isError = uiState.roundsInput.isNotEmpty() && (uiState.roundsInput.toIntOrNull() == null || uiState.roundsInput.toIntOrNull()!! < 1)
         )
+        Spacer(modifier = Modifier.height(32.dp))
+
+        val canConfirm = (uiState.roundsInput.toIntOrNull() ?: 0) > 0 &&
+                (uiState.numberOfIntervalsInput.toIntOrNull() in 2..6) &&
+                List(numberOfIntervals) { i ->
+                    (uiState.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (uiState.intervalSecondsInput[i].toIntOrNull() ?: 0)
+                }.any { it > 0 }
+
+        Button(
+            onClick = { viewModel.confirmWorkout() },
+            enabled = canConfirm
+        ) {
+            Text("Vahvista")
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row {
-            onBack?.let {
-                Button(
-                    onClick = it,
-                    modifier = Modifier.semantics { contentDescription = "Palaa edelliseen vaiheeseen" }
-                ) {
-                    Text("Takaisin")
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-            }
+        Button(
+            onClick = { viewModel.showLoadDialog() },
+            modifier = Modifier.semantics { contentDescription = "Lataa aiemmin tallennettu harjoitus" }
+        ) {
+            Text("Lataa harjoitus")
+        }
 
-            val isValid = value.toIntOrNull()?.let { it > 0 } == true
+        Spacer(modifier = Modifier.height(16.dp))
 
-            Button(
-                onClick = onNext,
-                enabled = isValid,
-                modifier = Modifier.semantics { contentDescription = "Siirry seuraavaan vaiheeseen" }
-            ) {
-                Text("Seuraava")
-            }
+        Button(
+            onClick = { viewModel.showHistoryDialog() },
+            modifier = Modifier.semantics { contentDescription = "Näytä harjoitushistoria" }
+        ) {
+            Text("Historia")
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(
+            onClick = { viewModel.onCloseApp() },
+            modifier = Modifier.semantics { contentDescription = "Sulje sovellus" }
+        ) {
+            Text("Sulje sovellus")
         }
     }
 }
@@ -468,12 +322,10 @@ fun WorkoutReady(
     Spacer(modifier = Modifier.height(16.dp))
 
     Column(modifier = Modifier.semantics { contentDescription = "Harjoituksen yhteenveto" }) {
-        Text("Lämmittely: ${TimeFormatter.format(uiState.warmupInSeconds)}")
         uiState.intervalsInSeconds.forEachIndexed { index, seconds ->
             Text("Intervalli ${index + 1}: ${TimeFormatter.format(seconds)}")
         }
         Text("Kierrokset: ${uiState.rounds}")
-        Text("Jäähdyttely: ${TimeFormatter.format(uiState.cooldownInSeconds)}")
     }
 
     Spacer(modifier = Modifier.height(16.dp))
@@ -515,7 +367,7 @@ fun WorkoutReady(
     ) {
         Text("Valitse ääni")
     }
-    
+
     Spacer(modifier = Modifier.height(16.dp))
 
     Row {
