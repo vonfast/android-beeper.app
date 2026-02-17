@@ -8,7 +8,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.CountDownTimer
-import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.piippari.data.AppDatabase
@@ -228,14 +227,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         saveWorkout(presetName, intervals, rounds)
         _uiState.value = _uiState.value.copy(showLogWorkoutDialog = false)
         resetWorkout()
-    }
-
-    fun deleteHistoryRecord(timestamp: Long) {
-        // TODO: Implement workout deletion from database
-    }
-
-    fun deletePreset(presetName: String) {
-        // TODO: Implement workout deletion from database
     }
 
     fun savePreset(presetName: String) {
