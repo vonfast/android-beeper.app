@@ -511,10 +511,21 @@ fun HistoryDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
         text = {
             LazyColumn {
                 items(workouts) { workout ->
-                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                        Text("Pvm: ${TimeFormatter.formatTimestamp(workout.timestamp)}")
-                        Text("Nimi: ${workout.name}")
-                        Text("Kesto: ${TimeFormatter.format(workout.intervals.sum() * workout.rounds)}")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text("Pvm: ${TimeFormatter.formatTimestamp(workout.timestamp)}")
+                            Text("Nimi: ${workout.name}")
+                            Text("Kesto: ${TimeFormatter.format(workout.intervals.sum() * workout.rounds)}")
+                        }
+                        IconButton(onClick = { viewModel.deleteWorkout(workout) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
+                        }
                     }
                 }
             }
