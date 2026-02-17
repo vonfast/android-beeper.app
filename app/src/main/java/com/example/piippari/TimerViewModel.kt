@@ -11,6 +11,7 @@ import android.os.CountDownTimer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.piippari.data.AppDatabase
+import com.example.piippari.data.CompletedWorkout
 import com.example.piippari.data.Workout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,6 +27,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     private var uiUpdateTimer: CountDownTimer? = null
     private val alarmManager = application.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     private val repository: WorkoutRepository
+    private val historyRepository: WorkoutHistoryRepository
 
     private val _uiState = MutableStateFlow(TimerUiState())
     val uiState: StateFlow<TimerUiState> = _uiState.asStateFlow()
@@ -37,11 +39,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     val showNameForNewWorkoutDialog = _showNameForNewWorkoutDialog.asStateFlow()
 
     val allWorkouts: Flow<List<Workout>>
+    val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
     init {
-        val workoutDao = AppDatabase.getDatabase(application).workoutDao()
-        repository = WorkoutRepository(workoutDao)
+        val db = AppDatabase.getDatabase(application)
+        repository = WorkoutRepository(db.workoutDao())
+        historyRepository = WorkoutHistoryRepository(db.completedWorkoutDao())
         allWorkouts = repository.getAllWorkouts()
+        allCompletedWorkouts = historyRepository.getAllCompletedWorkouts()
     }
 
     fun onCloseApp() {
@@ -60,6 +65,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteWorkout(workout: Workout) {
         viewModelScope.launch {
             repository.deleteWorkout(workout)
+        }
+    }
+
+    fun deleteCompletedWorkout(completedWorkout: CompletedWorkout) {
+        viewModelScope.launch {
+            historyRepository.deleteCompletedWorkout(completedWorkout)
         }
     }
 
@@ -248,10 +259,13 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun logWorkout(name: String) {
-        val intervals = _uiState.value.intervalsInSeconds
-        val rounds = _uiState.value.rounds
-        saveWorkout(name, intervals, rounds)
-        resetWorkout()
+        viewModelScope.launch {
+            val intervals = _uiState.value.intervalsInSeconds
+            val rounds = _uiState.value.rounds
+            val completedWorkout = CompletedWorkout(name = name, intervals = intervals, rounds = rounds)
+            historyRepository.saveCompletedWorkout(completedWorkout)
+            resetWorkout()
+        }
     }
 
     fun loadPreset(workout: Workout) {

@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
+import com.example.piippari.data.CompletedWorkout
 import com.example.piippari.data.Workout
 import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
@@ -172,6 +173,7 @@ fun WorkoutScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val allWorkouts by viewModel.allWorkouts.collectAsState(initial = emptyList())
+    val allCompletedWorkouts by viewModel.allCompletedWorkouts.collectAsState(initial = emptyList())
     val showNameForNewWorkoutDialog by viewModel.showNameForNewWorkoutDialog.collectAsState()
 
     Column(
@@ -199,7 +201,7 @@ fun WorkoutScreen(
     }
 
     if (uiState.showHistoryDialog) {
-        HistoryDialog(viewModel, allWorkouts)
+        HistoryDialog(viewModel, allCompletedWorkouts)
     }
 
     if (uiState.showSoundNotSelectedError) {
@@ -496,13 +498,13 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
 }
 
 @Composable
-fun HistoryDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
+fun HistoryDialog(viewModel: TimerViewModel, completedWorkouts: List<CompletedWorkout>) {
     AlertDialog(
         onDismissRequest = { viewModel.hideHistoryDialog() },
         title = { Text("Harjoitushistoria") },
         text = {
             LazyColumn {
-                items(workouts) { workout ->
+                items(completedWorkouts) { completedWorkout ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -511,11 +513,11 @@ fun HistoryDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text("Pvm: ${TimeFormatter.formatTimestamp(workout.timestamp)}")
-                            Text("Nimi: ${workout.name}")
-                            Text("Kesto: ${TimeFormatter.format(workout.intervals.sum() * workout.rounds)}")
+                            Text("Pvm: ${TimeFormatter.formatTimestamp(completedWorkout.timestamp)}")
+                            Text("Nimi: ${completedWorkout.name}")
+                            Text("Kesto: ${TimeFormatter.format(completedWorkout.intervals.sum() * completedWorkout.rounds)}")
                         }
-                        IconButton(onClick = { viewModel.deleteWorkout(workout) }) {
+                        IconButton(onClick = { viewModel.deleteCompletedWorkout(completedWorkout) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
                         }
                     }
