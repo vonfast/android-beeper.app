@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
 import androidx.core.net.toUri
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -21,7 +19,7 @@ class AlarmReceiver : BroadcastReceiver() {
         mediaPlayer?.start()
 
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        (context.applicationContext as PiippariApplication).applicationScope.launch {
             try {
                 delay(5000)
                 mediaPlayer?.stop()
