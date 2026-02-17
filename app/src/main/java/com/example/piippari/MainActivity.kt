@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
     private val ringtonePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
+        if (result.resultCode == RESULT_OK) {
             result.data?.let { data ->
                 val uri = IntentCompat.getParcelableExtra(
                     data,
