@@ -193,18 +193,17 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startWorkout() {
         if (_uiState.value.isRunning) return
-        if (!_uiState.value.isSoundSelected) {
-            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
-            return
-        }
         if (!_uiState.value.isWorkoutDefined) return
+
+        val soundUri = _uiState.value.selectedSoundUri?.toString()
+            ?: "android.resource://${getApplication<Application>().packageName}/${R.raw.beep}"
 
         val runState = _uiState.value.runState
         timerServiceManager.startWorkout(
             intervals = runState.intervalsInSeconds,
             rounds = runState.rounds,
             presetName = _uiState.value.workoutName,
-            soundUri = _uiState.value.selectedSoundUri!!.toString()
+            soundUri = soundUri
         )
     }
 
