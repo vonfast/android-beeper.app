@@ -459,6 +459,14 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 
 @Composable
 fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
+    BackHandler {
+        if (uiState.isRunning) {
+            viewModel.pauseWorkout()
+        }
+        // Jos treeni on pausetettu, estä back-nappi kokonaan,
+        // jotta käyttäjä ei poistu vahingossa ruudusta.
+    }
+
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
