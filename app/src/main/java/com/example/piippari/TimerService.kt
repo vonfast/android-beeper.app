@@ -11,9 +11,15 @@ import android.os.CountDownTimer
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -21,6 +27,8 @@ class TimerService : Service() {
 
     private val binder = TimerBinder()
     private var timer: CountDownTimer? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private val _timerState = MutableStateFlow(TimerUiState())
     val timerState: StateFlow<TimerUiState> = _timerState.asStateFlow()
@@ -36,6 +44,13 @@ class TimerService : Service() {
     }
 
     override fun onBind(intent: Intent): IBinder = binder
+
+    override fun onDestroy() {
+        super.onDestroy()
+        timer?.cancel()
+        mediaPlayer?.release()
+        serviceScope.cancel()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -105,10 +120,23 @@ class TimerService : Service() {
     }
 
     private fun playSound() {
-        soundUri?.let {
-            MediaPlayer.create(this, it)?.apply {
-                setOnCompletionListener { mp -> mp.release() }
-                start()
+        soundUri?.let { uri ->
+            mediaPlayer?.release()
+            mediaPlayer = null
+
+            serviceScope.launch {
+                val mp = MediaPlayer.create(this@TimerService, uri) ?: return@launch
+                mediaPlayer = mp
+                mp.start()
+                delay(3000)
+                try {
+                    mp.release()
+                } catch (_: IllegalStateException) {
+                    // Already released, ignore
+                }
+                if (mediaPlayer === mp) {
+                    mediaPlayer = null
+                }
             }
         }
     }
