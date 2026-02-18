@@ -62,7 +62,7 @@ import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale.getDefault
+import java.util.Locale
 
 /**
  * Yhteinen apuobjekti ajanmuotoiluun
@@ -73,14 +73,14 @@ object TimeFormatter {
      */
     fun format(seconds: Int): String {
         require(seconds >= 0) { "Seconds cannot be negative" }
-        return "%d min %d sek".format(seconds / 60, seconds % 60)
+        return String.format(Locale.getDefault(), "%d min %d sek", seconds / 60, seconds % 60)
     }
 
     /**
      * Muotoilee aikaleiman muotoon "dd.MM.yyyy HH:mm"
      */
     fun formatTimestamp(timestamp: Long): String {
-        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", getDefault())
+        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
         return sdf.format(Date(timestamp))
     }
 
@@ -91,7 +91,7 @@ object TimeFormatter {
         val totalSeconds = milliseconds / 1000
         val minutes = totalSeconds / 60
         val seconds = totalSeconds % 60
-        return "%02d:%02d".format(minutes, seconds)
+        return String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
     }
 }
 
@@ -488,6 +488,11 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
         text = {
             LazyColumn {
                 items(workouts) { workout ->
+                    val intervalsFormatted = workout.intervals.joinToString(separator = ", ") { intervalInSeconds ->
+                        val minutes = intervalInSeconds / 60
+                        val seconds = intervalInSeconds % 60
+                        String.format(Locale.getDefault(), "%d:%02d", minutes, seconds)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -496,10 +501,14 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(workout.name, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                text = "Kierrokset: ${workout.rounds}, Intervallit: ${workout.intervals.size}",
+                                text = "Kierrokset: ${workout.rounds}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = "Intervallit: $intervalsFormatted",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
