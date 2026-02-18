@@ -139,7 +139,7 @@ class TimerService : Service() {
                 soundUri?.let { uri ->
                     mediaPlayer = MediaPlayer.create(this@TimerService, uri)
                     mediaPlayer?.start()
-                    delay(3000)
+                    delay(mediaPlayer?.duration?.toLong() ?: 3000L)
                 }
             } finally {
                 mediaPlayer?.release()
