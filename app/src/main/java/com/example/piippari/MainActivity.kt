@@ -210,6 +210,24 @@ fun WorkoutScreen(
     if (uiState.showSoundNotSelectedError) {
         SoundNotSelectedDialog(viewModel)
     }
+
+    uiState.workoutToDelete?.let { workout ->
+        DeleteConfirmationDialog(
+            item = workout,
+            onConfirm = { viewModel.deleteWorkout(it) },
+            onDismiss = { viewModel.hideDeleteWorkoutConfirmation() },
+            itemName = workout.name
+        )
+    }
+
+    uiState.completedWorkoutToDelete?.let { completedWorkout ->
+        DeleteConfirmationDialog(
+            item = completedWorkout,
+            onConfirm = { viewModel.deleteCompletedWorkout(it) },
+            onDismiss = { viewModel.hideDeleteCompletedWorkoutConfirmation() },
+            itemName = completedWorkout.name
+        )
+    }
 }
 
 @Composable
@@ -551,7 +569,7 @@ fun LoadPresetDialog(viewModel: TimerViewModel) {
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        IconButton(onClick = { viewModel.deleteWorkout(workout) }) {
+                        IconButton(onClick = { viewModel.showDeleteWorkoutConfirmation(workout) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
                         }
                     }
@@ -593,7 +611,7 @@ fun HistoryDialog(viewModel: TimerViewModel) {
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        IconButton(onClick = { viewModel.deleteCompletedWorkout(workout) }) {
+                        IconButton(onClick = { viewModel.showDeleteCompletedWorkoutConfirmation(workout) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Poista historia")
                         }
                     }
@@ -649,6 +667,30 @@ fun SoundNotSelectedDialog(viewModel: TimerViewModel) {
         confirmButton = {
             Button(onClick = { viewModel.hideSoundNotSelectedError() }) {
                 Text("OK")
+            }
+        }
+    )
+}
+
+@Composable
+fun <T> DeleteConfirmationDialog(
+    item: T,
+    onConfirm: (T) -> Unit,
+    onDismiss: () -> Unit,
+    itemName: String
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Vahvista poisto") },
+        text = { Text("Haluatko varmasti poistaa harjoituksen \"$itemName\"?") },
+        confirmButton = {
+            Button(onClick = { onConfirm(item) }) {
+                Text("Poista")
+            }
+        },
+        dismissButton = {
+            Button(onClick = onDismiss) {
+                Text("Peruuta")
             }
         }
     )

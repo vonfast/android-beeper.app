@@ -133,12 +133,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     fun deleteWorkout(workout: Workout) {
         viewModelScope.launch {
             repository.deleteWorkout(workout)
+            _uiState.value = _uiState.value.copy(workoutToDelete = null)
         }
     }
 
     fun deleteCompletedWorkout(completedWorkout: CompletedWorkout) {
         viewModelScope.launch {
             historyRepository.deleteCompletedWorkout(completedWorkout)
+            _uiState.value = _uiState.value.copy(completedWorkoutToDelete = null)
         }
     }
 
@@ -333,5 +335,21 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     fun onPermissionRequested() {
         _uiState.value = _uiState.value.copy(permissionRequested = true)
+    }
+
+    fun showDeleteWorkoutConfirmation(workout: Workout) {
+        _uiState.value = _uiState.value.copy(workoutToDelete = workout)
+    }
+
+    fun hideDeleteWorkoutConfirmation() {
+        _uiState.value = _uiState.value.copy(workoutToDelete = null)
+    }
+
+    fun showDeleteCompletedWorkoutConfirmation(completedWorkout: CompletedWorkout) {
+        _uiState.value = _uiState.value.copy(completedWorkoutToDelete = completedWorkout)
+    }
+
+    fun hideDeleteCompletedWorkoutConfirmation() {
+        _uiState.value = _uiState.value.copy(completedWorkoutToDelete = null)
     }
 }

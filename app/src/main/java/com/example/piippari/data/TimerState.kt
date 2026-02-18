@@ -51,5 +51,8 @@ data class TimerUiState(
     val selectedSoundUri: Uri? = null,
     val showSoundNotSelectedError: Boolean = false,
     val permissionRequested: Boolean = false,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+
+    val workoutToDelete: Workout? = null,
+    val completedWorkoutToDelete: CompletedWorkout? = null
 )
