@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.os.Binder
-import android.os.Build
 import android.os.CountDownTimer
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -87,7 +86,7 @@ class TimerService : Service() {
     private fun stopTimer() {
         timer?.cancel()
         timer = null
-        stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     private fun updateUiState(millisUntilFinished: Long) {
@@ -95,13 +94,13 @@ class TimerService : Service() {
 
         var phaseStartTime = 0L
 
-        for (i in 1..rounds) {
+        repeat(rounds) { roundIndex ->
             intervals.forEachIndexed { index, intervalInSeconds ->
                 val intervalMillis = TimeUnit.SECONDS.toMillis(intervalInSeconds.toLong())
                 val intervalEnd = phaseStartTime + intervalMillis
                 if (elapsedMillis < intervalEnd) {
                     _timerState.value = _timerState.value.copy(
-                        currentPhaseName = "Intervalli ${index + 1} (Kierros $i)",
+                        currentPhaseName = "Intervalli ${index + 1} (Kierros ${roundIndex + 1})",
                         remainingTimeInPhase = intervalEnd - elapsedMillis,
                         remainingTotalTime = millisUntilFinished
                     )
@@ -115,15 +114,13 @@ class TimerService : Service() {
     private fun startForegroundService() {
         val channelId = "timer_channel"
         val channelName = "Timer Service"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val chan = NotificationChannel(
-                channelId,
-                channelName,
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(chan)
-        }
+        val chan = NotificationChannel(
+            channelId,
+            channelName,
+            NotificationManager.IMPORTANCE_LOW
+        )
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(chan)
 
         val notificationBuilder = NotificationCompat.Builder(this, channelId)
         val notification = notificationBuilder.setOngoing(true)

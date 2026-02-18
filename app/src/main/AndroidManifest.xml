@@ -3,7 +3,7 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
 
     <application
@@ -28,7 +28,11 @@
 
         <service
             android:name=".TimerService"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE"
+                android:value="Tämä sovellus käyttää etualan palvelua varmistaakseen, että harjoitusajastin toimii tarkasti myös sovelluksen ollessa taustalla."/>
+        </service>
 
     </application>
 

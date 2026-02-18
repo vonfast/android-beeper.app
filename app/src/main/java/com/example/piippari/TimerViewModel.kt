@@ -69,6 +69,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     override fun onServiceDisconnected(arg0: ComponentName) {
         timerStateJob?.cancel()
         isBound = false
+        timerService = null
     }
 
     init {
@@ -88,6 +89,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             getApplication<Application>().unbindService(this)
             isBound = false
             timerStateJob?.cancel()
+            timerService = null
         }
     }
 
