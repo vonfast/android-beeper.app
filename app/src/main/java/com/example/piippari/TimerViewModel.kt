@@ -11,7 +11,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.piippari.data.AppDatabase
 import com.example.piippari.data.CompletedWorkout
+import com.example.piippari.data.MAX_INTERVALS
+import com.example.piippari.data.TimerUiState
 import com.example.piippari.data.Workout
+import com.example.piippari.data.WorkoutConfigState
+import com.example.piippari.data.WorkoutRunState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,8 +29,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
-
-private const val MAX_INTERVALS = 6
 
 class TimerViewModel(application: Application) : AndroidViewModel(application), ServiceConnection {
 
@@ -58,13 +60,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
                     _uiState.value = _uiState.value.copy(
                         isRunning = timerState.isRunning,
                         isFinished = timerState.isFinished,
-                        remainingTotalTime = timerState.remainingTotalTime,
-                        currentPhaseName = timerState.currentPhaseName,
-                        remainingTimeInPhase = timerState.remainingTimeInPhase
+                        runState = timerState.runState
                     )
                 }.launchIn(viewModelScope),
 
-            // Varmistetaan, että treeni logataan vain kerran
             binder.timerState
                 .map { it.isFinished }
                 .distinctUntilChanged()
@@ -111,7 +110,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         }
     }
 
-    fun saveWorkout(name: String, intervals: List<Int>, rounds: Int) {
+    private fun saveWorkout(name: String, intervals: List<Int>, rounds: Int) {
         viewModelScope.launch {
             val workout = Workout(name = name, intervals = intervals, rounds = rounds)
             repository.saveWorkout(workout)
@@ -149,47 +148,52 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     fun setNumberOfIntervalsInput(input: String) {
         val number = input.filter { it.isDigit() }.toIntOrNull()
         if (input.isEmpty() || (number != null && number in 2..MAX_INTERVALS)) {
-            _uiState.value = _uiState.value.copy(numberOfIntervalsInput = input)
+            _uiState.value = _uiState.value.copy(configState = _uiState.value.configState.copy(numberOfIntervalsInput = input))
         }
     }
 
     fun setIntervalMinutesInput(index: Int, input: String) {
         if (input.isEmpty() || input.all { it.isDigit() }) {
-            val newList = _uiState.value.intervalMinutesInput.toMutableList()
+            val newList = _uiState.value.configState.intervalMinutesInput.toMutableList()
             newList[index] = input
-            _uiState.value = _uiState.value.copy(intervalMinutesInput = newList)
+            _uiState.value = _uiState.value.copy(configState = _uiState.value.configState.copy(intervalMinutesInput = newList))
         }
     }
+
     fun setIntervalSecondsInput(index: Int, input: String) {
         if (input.isEmpty() || (input.all { it.isDigit() } && input.toIntOrNull()?.let { it <= 59 } == true)) {
-            val newList = _uiState.value.intervalSecondsInput.toMutableList()
+            val newList = _uiState.value.configState.intervalSecondsInput.toMutableList()
             newList[index] = input
-            _uiState.value = _uiState.value.copy(intervalSecondsInput = newList)
+            _uiState.value = _uiState.value.copy(configState = _uiState.value.configState.copy(intervalSecondsInput = newList))
         }
     }
 
     fun setRoundsInput(input: String) {
-        _uiState.value = _uiState.value.copy(roundsInput = input.filter { it.isDigit() })
+        val filteredInput = input.filter { it.isDigit() }
+        _uiState.value = _uiState.value.copy(configState = _uiState.value.configState.copy(roundsInput = filteredInput))
     }
 
     fun confirmWorkout(name: String) {
-        val numberOfIntervals = _uiState.value.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..MAX_INTERVALS } ?: 2
+        val config = _uiState.value.configState
+        val numberOfIntervals = config.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..MAX_INTERVALS } ?: 2
         val intervals = List(numberOfIntervals) { i ->
-            (_uiState.value.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (_uiState.value.intervalSecondsInput[i].toIntOrNull() ?: 0)
+            (config.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (config.intervalSecondsInput[i].toIntOrNull() ?: 0)
         }
-        val rounds = _uiState.value.roundsInput.toIntOrNull() ?: 0
+        val rounds = config.roundsInput.toIntOrNull() ?: 0
 
         if (rounds > 0 && intervals.all { it > 0 }) {
             saveWorkout(name, intervals, rounds)
-            val totalTime = intervals.sum() * rounds
+            val totalTime = intervals.sum() * rounds.toLong()
             _uiState.value = _uiState.value.copy(
                 isDefiningWorkout = false,
                 isWorkoutDefined = true,
                 isFinished = false,
-                intervalsInSeconds = intervals,
-                rounds = rounds,
-                totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong()),
-                numberOfIntervals = numberOfIntervals,
+                runState = WorkoutRunState(
+                    intervalsInSeconds = intervals,
+                    rounds = rounds,
+                    totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime),
+                    numberOfIntervals = numberOfIntervals
+                ),
                 loadedPresetName = name
             )
         }
@@ -200,10 +204,11 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         if (!_uiState.value.isWorkoutDefined) return
 
         _uiState.value = _uiState.value.copy(isRunning = true, isFinished = false)
+        val runState = _uiState.value.runState
         val intent = Intent(getApplication(), TimerService::class.java).apply {
             action = TimerService.ACTION_START
-            putIntegerArrayListExtra(TimerService.EXTRA_INTERVALS, ArrayList(_uiState.value.intervalsInSeconds))
-            putExtra(TimerService.EXTRA_ROUNDS, _uiState.value.rounds)
+            putIntegerArrayListExtra(TimerService.EXTRA_INTERVALS, ArrayList(runState.intervalsInSeconds))
+            putExtra(TimerService.EXTRA_ROUNDS, runState.rounds)
             putExtra(TimerService.EXTRA_PRESET_NAME, _uiState.value.loadedPresetName)
             putExtra(TimerService.EXTRA_SOUND_URI, _uiState.value.selectedSoundUri.toString())
         }
@@ -211,7 +216,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun stopWorkout() {
-        _uiState.value = _uiState.value.copy(isRunning = false, remainingTotalTime = 0L)
+        _uiState.value = _uiState.value.copy(isRunning = false, runState = _uiState.value.runState.copy(remainingTotalTime = 0L))
         val intent = Intent(getApplication(), TimerService::class.java).apply {
             action = TimerService.ACTION_STOP
         }
@@ -221,7 +226,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     fun resetWorkout() {
         stopWorkout()
         _uiState.value = TimerUiState().copy(
-            selectedSoundUri = _uiState.value.selectedSoundUri // säilytä valittu ääni
+            selectedSoundUri = _uiState.value.selectedSoundUri
         )
     }
 
@@ -249,14 +254,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     private fun logWorkout(name: String) {
         viewModelScope.launch {
-            val intervals = _uiState.value.intervalsInSeconds
-            val rounds = _uiState.value.rounds
-            val completedWorkout = CompletedWorkout(name = name, intervals = intervals, rounds = rounds)
+            val runState = _uiState.value.runState
+            val completedWorkout = CompletedWorkout(name = name, intervals = runState.intervalsInSeconds, rounds = runState.rounds)
             historyRepository.saveCompletedWorkout(completedWorkout)
 
-            // Nollaa tila ilman sivuvaikutuksia
             _uiState.value = TimerUiState().copy(
-                selectedSoundUri = _uiState.value.selectedSoundUri // säilytä valittu ääni
+                selectedSoundUri = _uiState.value.selectedSoundUri
             )
         }
     }
@@ -267,25 +270,27 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         val intervalSeconds = workout.intervals.map { (it % 60).toString() }
         val intervalMinutesInput = List(MAX_INTERVALS) { "" }.toMutableList()
         val intervalSecondsInput = List(MAX_INTERVALS) { "" }.toMutableList()
-        for(i in workout.intervals.indices) {
-            intervalMinutesInput[i] = intervalMinutes[i]
-            intervalSecondsInput[i] = intervalSeconds[i]
+        workout.intervals.indices.forEach {
+            intervalMinutesInput[it] = intervalMinutes[it]
+            intervalSecondsInput[it] = intervalSeconds[it]
         }
 
         _uiState.value = _uiState.value.copy(
-            intervalMinutesInput = intervalMinutesInput,
-            intervalSecondsInput = intervalSecondsInput,
-            numberOfIntervalsInput = workout.intervals.size.toString(),
-            numberOfIntervals = workout.intervals.size,
-            roundsInput = workout.rounds.toString(),
+            configState = WorkoutConfigState(
+                intervalMinutesInput = intervalMinutesInput,
+                intervalSecondsInput = intervalSecondsInput,
+                numberOfIntervalsInput = workout.intervals.size.toString(),
+                roundsInput = workout.rounds.toString()
+            ),
             isDefiningWorkout = false,
             isWorkoutDefined = true,
             showLoadDialog = false,
-
-            intervalsInSeconds = workout.intervals,
-            rounds = workout.rounds,
-            isFinished = false,
-            totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong()),
+            runState = WorkoutRunState(
+                intervalsInSeconds = workout.intervals,
+                rounds = workout.rounds,
+                totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong()),
+                numberOfIntervals = workout.intervals.size
+            ),
             loadedPresetName = workout.name
         )
     }
@@ -303,29 +308,3 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         _showNameForNewWorkoutDialog.value = false
     }
 }
-
-data class TimerUiState(
-    val isDefiningWorkout: Boolean = false,
-    val numberOfIntervalsInput: String = "2",
-    val intervalMinutesInput: List<String> = List(MAX_INTERVALS) { "" },
-    val intervalSecondsInput: List<String> = List(MAX_INTERVALS) { "" },
-    val roundsInput: String = "",
-    val isWorkoutDefined: Boolean = false,
-    val isFinished: Boolean = false,
-
-    val intervalsInSeconds: List<Int> = emptyList(),
-    val rounds: Int = 0,
-    val numberOfIntervals: Int = 2,
-
-    val totalWorkoutTime: Long = 0L,
-    val remainingTimeInPhase: Long = 0L,
-    val currentPhaseName: String = "",
-    val remainingTotalTime: Long = 0L,
-
-    val isRunning: Boolean = false,
-    val showLoadDialog: Boolean = false,
-    val showHistoryDialog: Boolean = false,
-    val loadedPresetName: String? = null,
-    val selectedSoundUri: Uri? = null,
-    val showSoundNotSelectedError: Boolean = false
-)

@@ -11,6 +11,8 @@ import android.os.CountDownTimer
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
+import com.example.piippari.data.TimerUiState
+import com.example.piippari.data.WorkoutRunState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -71,7 +73,7 @@ class TimerService : Service() {
                 startTimer()
             }
             ACTION_STOP -> {
-                _timerState.value = _timerState.value.copy(isRunning = false, remainingTotalTime = 0L)
+                _timerState.value = _timerState.value.copy(isRunning = false, runState = _timerState.value.runState.copy(remainingTotalTime = 0L))
                 stopTimer()
                 stopSelf()
             }
@@ -84,10 +86,12 @@ class TimerService : Service() {
         _timerState.value = _timerState.value.copy(
             isRunning = true,
             isFinished = false,
-            intervalsInSeconds = intervals,
-            rounds = rounds,
-            totalWorkoutTime = totalWorkoutTime,
-            numberOfIntervals = intervals.size,
+            runState = WorkoutRunState(
+                intervalsInSeconds = intervals,
+                rounds = rounds,
+                totalWorkoutTime = totalWorkoutTime,
+                numberOfIntervals = intervals.size
+            ),
             loadedPresetName = loadedPresetName
         )
 
@@ -96,11 +100,11 @@ class TimerService : Service() {
             override fun onTick(millisUntilFinished: Long) {
                 updateUiState(millisUntilFinished)
                 updateNotification(millisUntilFinished)
-                if (currentPhase != _timerState.value.currentPhaseName) {
+                if (currentPhase != _timerState.value.runState.currentPhaseName) {
                     if(currentPhase != null) { // Don't play on the very first phase
                         playSound()
                     }
-                    currentPhase = _timerState.value.currentPhaseName
+                    currentPhase = _timerState.value.runState.currentPhaseName
                 }
             }
 
@@ -109,9 +113,11 @@ class TimerService : Service() {
                 _timerState.value = _timerState.value.copy(
                     isRunning = false,
                     isFinished = true,
-                    remainingTotalTime = 0L,
-                    currentPhaseName = "Valmis!",
-                    remainingTimeInPhase = 0L
+                    runState = _timerState.value.runState.copy(
+                        remainingTotalTime = 0L,
+                        currentPhaseName = "Valmis!",
+                        remainingTimeInPhase = 0L
+                    )
                 )
                 stopTimer()
             }
@@ -152,9 +158,11 @@ class TimerService : Service() {
                 val intervalEnd = phaseStartTime + intervalMillis
                 if (elapsedMillis < intervalEnd) {
                     _timerState.value = _timerState.value.copy(
-                        currentPhaseName = "Intervalli ${index + 1} (Kierros ${roundIndex + 1})",
-                        remainingTimeInPhase = intervalEnd - elapsedMillis,
-                        remainingTotalTime = millisUntilFinished
+                        runState = _timerState.value.runState.copy(
+                            currentPhaseName = "Intervalli ${index + 1} (Kierros ${roundIndex + 1})",
+                            remainingTimeInPhase = intervalEnd - elapsedMillis,
+                            remainingTotalTime = millisUntilFinished
+                        )
                     )
                     return
                 }

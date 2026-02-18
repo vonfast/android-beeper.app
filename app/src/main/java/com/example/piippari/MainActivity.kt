@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import com.example.piippari.data.CompletedWorkout
+import com.example.piippari.data.TimerUiState
 import com.example.piippari.data.Workout
 import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
@@ -324,7 +325,8 @@ fun TimeInput(
 
 @Composable
 fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
-    val numberOfIntervals = uiState.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
+    val configState = uiState.configState
+    val numberOfIntervals = configState.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -340,13 +342,13 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 
         item {
             OutlinedTextField(
-                value = uiState.numberOfIntervalsInput,
+                value = configState.numberOfIntervalsInput,
                 onValueChange = { viewModel.setNumberOfIntervalsInput(it) },
                 label = { Text("Intervallien lukumäärä (2-6)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(200.dp),
                 singleLine = true,
-                isError = uiState.numberOfIntervalsInput.toIntOrNull()?.let { it !in 2..6 } ?: uiState.numberOfIntervalsInput.isNotEmpty()
+                isError = configState.numberOfIntervalsInput.toIntOrNull()?.let { it !in 2..6 } ?: configState.numberOfIntervalsInput.isNotEmpty()
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -354,9 +356,9 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         items(count = numberOfIntervals) { index ->
             TimeInput(
                 label = "Intervalli ${index + 1}",
-                minutesValue = uiState.intervalMinutesInput[index],
+                minutesValue = configState.intervalMinutesInput[index],
                 onMinutesChange = { viewModel.setIntervalMinutesInput(index, it) },
-                secondsValue = uiState.intervalSecondsInput[index],
+                secondsValue = configState.intervalSecondsInput[index],
                 onSecondsChange = { viewModel.setIntervalSecondsInput(index, it) }
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -364,12 +366,12 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 
         item {
             OutlinedTextField(
-                value = uiState.roundsInput,
+                value = configState.roundsInput,
                 onValueChange = { viewModel.setRoundsInput(it) },
                 label = { Text("Kierrosten määrä") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                isError = uiState.roundsInput.isNotEmpty() && (uiState.roundsInput.toIntOrNull() == null || uiState.roundsInput.toIntOrNull()!! < 1)
+                isError = configState.roundsInput.isNotEmpty() && (configState.roundsInput.toIntOrNull() == null || configState.roundsInput.toIntOrNull()!! < 1)
             )
             Spacer(modifier = Modifier.height(32.dp))
         }
@@ -434,7 +436,7 @@ fun WorkoutReady(uiState: TimerUiState, viewModel: TimerViewModel) {
         }
         Text("Harjoitus on valmis alkamaan!", style = MaterialTheme.typography.titleLarge)
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Kesto: ${TimeFormatter.formatTime(uiState.totalWorkoutTime)}")
+        Text("Kesto: ${TimeFormatter.formatTime(uiState.runState.totalWorkoutTime)}")
         Spacer(modifier = Modifier.height(32.dp))
         Button(onClick = { viewModel.startWorkout() }) {
             Text("Aloita")
@@ -453,11 +455,11 @@ fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Aikaa jäljellä: ${TimeFormatter.formatTime(uiState.remainingTotalTime)}", style = MaterialTheme.typography.headlineMedium)
+        Text("Aikaa jäljellä: ${TimeFormatter.formatTime(uiState.runState.remainingTotalTime)}", style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(16.dp))
-        Text(uiState.currentPhaseName, style = MaterialTheme.typography.titleLarge)
+        Text(uiState.runState.currentPhaseName, style = MaterialTheme.typography.titleLarge)
         Spacer(modifier = Modifier.height(8.dp))
-        Text("Vaiheen kesto: ${TimeFormatter.formatTime(uiState.remainingTimeInPhase)}")
+        Text("Vaiheen kesto: ${TimeFormatter.formatTime(uiState.runState.remainingTimeInPhase)}")
         Spacer(modifier = Modifier.height(32.dp))
         Button(onClick = { viewModel.stopWorkout() }) {
             Text("Pysäytä")
