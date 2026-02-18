@@ -119,12 +119,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun isSoundSelected(): Boolean {
-        return _uiState.value.selectedSoundUri != null
-    }
-
     fun startDefiningWorkout() {
-        if (!isSoundSelected()) {
+        if (!_uiState.value.isSoundSelected) {
             _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
             return
         }
@@ -184,7 +180,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startWorkout() {
         if (_uiState.value.isRunning) return
-        if (!isSoundSelected()) {
+        if (!_uiState.value.isSoundSelected) {
             _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
             return
         }
