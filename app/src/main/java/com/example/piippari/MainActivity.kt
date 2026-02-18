@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
                 val uiState by timerViewModel.uiState.collectAsState()
 
                 LaunchedEffect(Unit) {
-                    timerViewModel.closeAppEvent.collectLatest { 
+                    timerViewModel.closeAppEvent.collectLatest {
                         finish()
                     }
                 }
@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                WorkoutScreen(timerViewModel, ringtonePickerLauncher)
+                WorkoutScreen(uiState, timerViewModel, ringtonePickerLauncher)
             }
         }
     }
@@ -170,10 +170,10 @@ fun RequestExactAlarmPermission(
 
 @Composable
 fun WorkoutScreen(
+    uiState: TimerUiState,
     viewModel: TimerViewModel,
     ringtonePickerLauncher: ActivityResultLauncher<Intent>
 ) {
-    val uiState by viewModel.uiState.collectAsState()
     val showNameForNewWorkoutDialog by viewModel.showNameForNewWorkoutDialog.collectAsState()
 
     Column(
