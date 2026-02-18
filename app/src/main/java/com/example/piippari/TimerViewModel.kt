@@ -1,31 +1,31 @@
 package com.example.piippari
 
-import android.app.AlarmManager
 import android.app.Application
-import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.net.Uri
-import android.os.Build
-import android.os.CountDownTimer
+import android.os.IBinder
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.piippari.data.AppDatabase
 import com.example.piippari.data.CompletedWorkout
 import com.example.piippari.data.Workout
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
-class TimerViewModel(application: Application) : AndroidViewModel(application) {
+class TimerViewModel(application: Application) : AndroidViewModel(application), ServiceConnection {
 
-    private var uiUpdateTimer: CountDownTimer? = null
-    private val alarmManager = application.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     private val repository: WorkoutRepository
     private val historyRepository: WorkoutHistoryRepository
 
@@ -41,12 +41,54 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     val allWorkouts: Flow<List<Workout>>
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
+    private var timerService: TimerService? = null
+    private var isBound = false
+    private var timerStateJob: Job? = null
+
+    override fun onServiceConnected(className: ComponentName, service: IBinder) {
+        val binder = service as TimerService.TimerBinder
+        timerService = binder.getService()
+        isBound = true
+        timerStateJob?.cancel()
+        timerStateJob = timerService?.timerState?.onEach { timerState ->
+            _uiState.value = _uiState.value.copy(
+                isRunning = timerState.isRunning,
+                isFinished = timerState.isFinished,
+                remainingTotalTime = timerState.remainingTotalTime,
+                currentPhaseName = timerState.currentPhaseName,
+                remainingTimeInPhase = timerState.remainingTimeInPhase
+            )
+            if (timerState.isFinished) {
+                _uiState.value.loadedPresetName?.let { name ->
+                    logWorkout(name)
+                }
+            }
+        }?.launchIn(viewModelScope)
+    }
+
+    override fun onServiceDisconnected(arg0: ComponentName) {
+        timerStateJob?.cancel()
+        isBound = false
+    }
+
     init {
         val db = AppDatabase.getDatabase(application)
         repository = WorkoutRepository(db.workoutDao())
         historyRepository = WorkoutHistoryRepository(db.completedWorkoutDao())
         allWorkouts = repository.getAllWorkouts()
         allCompletedWorkouts = historyRepository.getAllCompletedWorkouts()
+        Intent(application, TimerService::class.java).also { intent ->
+            application.bindService(intent, this, Context.BIND_AUTO_CREATE)
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        if (isBound) {
+            getApplication<Application>().unbindService(this)
+            isBound = false
+            timerStateJob?.cancel()
+        }
     }
 
     fun onCloseApp() {
@@ -142,89 +184,23 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (!_uiState.value.isWorkoutDefined) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-            return
-        }
 
         _uiState.value = _uiState.value.copy(isRunning = true, isFinished = false)
-
-        var accumulatedTime = 0L
-        var alarmRequestCode = 0
-
-        repeat(_uiState.value.rounds) {
-            _uiState.value.intervalsInSeconds.forEach { interval ->
-                if (interval > 0) {
-                    accumulatedTime += TimeUnit.SECONDS.toMillis(interval.toLong())
-                    scheduleAlarm(accumulatedTime, alarmRequestCode++)
-                }
-            }
+        val intent = Intent(getApplication(), TimerService::class.java).apply {
+            action = TimerService.ACTION_START
+            putIntegerArrayListExtra(TimerService.EXTRA_INTERVALS, ArrayList(_uiState.value.intervalsInSeconds))
+            putExtra(TimerService.EXTRA_ROUNDS, _uiState.value.rounds)
+            putExtra(TimerService.EXTRA_PRESET_NAME, _uiState.value.loadedPresetName)
         }
-
-        _uiState.value = _uiState.value.copy(totalWorkoutTime = accumulatedTime)
-
-        uiUpdateTimer = object : CountDownTimer(_uiState.value.totalWorkoutTime, 1000) {
-            override fun onTick(millisUntilFinished: Long) {
-                updateUiState(millisUntilFinished)
-            }
-
-            override fun onFinish() {
-                _uiState.value.loadedPresetName?.let { name ->
-                    logWorkout(name)
-                }
-                _uiState.value = _uiState.value.copy(isRunning = false, isFinished = true, remainingTotalTime = 0L, currentPhaseName = "Valmis!", remainingTimeInPhase = 0L)
-            }
-        }.start()
-    }
-
-    private fun updateUiState(millisUntilFinished: Long) {
-        val elapsedMillis = _uiState.value.totalWorkoutTime - millisUntilFinished
-
-        var phaseStartTime = 0L
-
-        for (i in 1.._uiState.value.rounds) {
-            _uiState.value.intervalsInSeconds.forEachIndexed { index, intervalInSeconds ->
-                val intervalMillis = TimeUnit.SECONDS.toMillis(intervalInSeconds.toLong())
-                val intervalEnd = phaseStartTime + intervalMillis
-                if (elapsedMillis < intervalEnd) {
-                    _uiState.value = _uiState.value.copy(currentPhaseName = "Intervalli ${index + 1} (Kierros $i)", remainingTimeInPhase = intervalEnd - elapsedMillis, remainingTotalTime = millisUntilFinished)
-                    return
-                }
-                phaseStartTime = intervalEnd
-            }
-        }
-    }
-
-
-    private fun scheduleAlarm(triggerAtMillis: Long, requestCode: Int) {
-        val intent = Intent(getApplication(), AlarmReceiver::class.java).apply {
-            putExtra(AlarmReceiverExtras.SOUND_URI, _uiState.value.selectedSoundUri?.toString())
-        }
-        val pendingIntent = PendingIntent.getBroadcast(
-            getApplication(),
-            requestCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + triggerAtMillis, pendingIntent)
+        getApplication<Application>().startService(intent)
     }
 
     fun stopWorkout() {
-        uiUpdateTimer?.cancel()
-        uiUpdateTimer = null
-
-        val intent = Intent(getApplication(), AlarmReceiver::class.java)
-        // Cancel alarms for intervals
-        for (i in 0..(_uiState.value.rounds * _uiState.value.numberOfIntervals)) {
-            val pendingIntent = PendingIntent.getBroadcast(
-                getApplication(),
-                i,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            alarmManager.cancel(pendingIntent)
-        }
-
         _uiState.value = _uiState.value.copy(isRunning = false, remainingTotalTime = 0L)
+        val intent = Intent(getApplication(), TimerService::class.java).apply {
+            action = TimerService.ACTION_STOP
+        }
+        getApplication<Application>().startService(intent)
     }
 
     fun resetWorkout() {
