@@ -336,7 +336,7 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
     ) {
         item {
             Text(
-                text = "Määritä harjoitus: ${configState.name}",
+                text = if (configState.name.isBlank()) "Määritä uusi harjoitus" else "Määritä harjoitus: ${configState.name}",
                 style = MaterialTheme.typography.headlineSmall
             )
             Spacer(modifier = Modifier.height(16.dp))
