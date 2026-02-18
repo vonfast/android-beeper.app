@@ -11,7 +11,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.piippari.data.AppDatabase
 import com.example.piippari.data.CompletedWorkout
-import com.example.piippari.data.MAX_INTERVALS
 import com.example.piippari.data.TimerUiState
 import com.example.piippari.data.Workout
 import com.example.piippari.data.WorkoutConfigState
@@ -150,13 +149,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         _uiState.value = _uiState.value.copy(isDefiningWorkout = false)
     }
 
-    fun setNumberOfIntervalsInput(input: String) {
-        val number = input.filter { it.isDigit() }.toIntOrNull()
-        if (input.isEmpty() || (number != null && number in 2..MAX_INTERVALS)) {
-            _uiState.value = _uiState.value.copy(configState = _uiState.value.configState.copy(numberOfIntervalsInput = input))
-        }
-    }
-
     fun setIntervalMinutesInput(index: Int, input: String) {
         if (input.isEmpty() || input.all { it.isDigit() }) {
             val newList = _uiState.value.configState.intervalMinutesInput.toMutableList()
@@ -180,15 +172,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     fun confirmWorkout(name: String) {
         val config = _uiState.value.configState
-        val numberOfIntervals = config.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..MAX_INTERVALS } ?: 2
-        val intervals = List(numberOfIntervals) { i ->
-            (config.intervalMinutesInput[i].toIntOrNull() ?: 0) * 60 + (config.intervalSecondsInput[i].toIntOrNull() ?: 0)
+        val intervals = config.intervalMinutesInput.mapIndexed { i, min ->
+            (min.toIntOrNull() ?: 0) * 60 + (config.intervalSecondsInput[i].toIntOrNull() ?: 0)
         }
         val rounds = config.roundsInput.toIntOrNull() ?: 0
 
         if (rounds > 0 && intervals.all { it > 0 }) {
             saveWorkout(name, intervals, rounds)
-            val totalTime = intervals.sum() * rounds.toLong()
+            val totalTime = intervals.sumOf { it.toLong() } * rounds
             _uiState.value = _uiState.value.copy(
                 isDefiningWorkout = false,
                 isWorkoutDefined = true,
@@ -197,7 +188,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
                     intervalsInSeconds = intervals,
                     rounds = rounds,
                     totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime),
-                    numberOfIntervals = numberOfIntervals
+                    numberOfIntervals = intervals.size
                 ),
                 loadedPresetName = name
             )
@@ -289,10 +280,40 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     fun nameNewWorkout(name: String) {
         _showNameForNewWorkoutDialog.value = false
-        _uiState.value = _uiState.value.copy(isDefiningWorkout = true, loadedPresetName = name)
+        _uiState.value = _uiState.value.copy(
+            isDefiningWorkout = true,
+            loadedPresetName = name,
+            configState = WorkoutConfigState()
+        )
     }
 
     fun cancelNameNewWorkout() {
         _showNameForNewWorkoutDialog.value = false
+    }
+
+    fun addInterval() {
+        val config = _uiState.value.configState
+        val newMinutes = config.intervalMinutesInput + ""
+        val newSeconds = config.intervalSecondsInput + ""
+        _uiState.value = _uiState.value.copy(
+            configState = config.copy(
+                intervalMinutesInput = newMinutes,
+                intervalSecondsInput = newSeconds
+            )
+        )
+    }
+
+    fun removeInterval(index: Int) {
+        val config = _uiState.value.configState
+        if (config.intervalMinutesInput.size > 1) {
+            val newMinutes = config.intervalMinutesInput.toMutableList().apply { removeAt(index) }
+            val newSeconds = config.intervalSecondsInput.toMutableList().apply { removeAt(index) }
+            _uiState.value = _uiState.value.copy(
+                configState = config.copy(
+                    intervalMinutesInput = newMinutes,
+                    intervalSecondsInput = newSeconds
+                )
+            )
+        }
     }
 }

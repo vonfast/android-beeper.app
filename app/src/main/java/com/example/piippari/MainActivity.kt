@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -184,14 +185,12 @@ fun WorkoutScreen(
     ) {
         when {
             uiState.isDefiningWorkout -> {
-                BackHandler {
-                    viewModel.cancelDefiningWorkout()
-                }
+                BackHandler { viewModel.cancelDefiningWorkout() }
                 WorkoutDefinition(uiState, viewModel)
             }
             !uiState.isWorkoutDefined -> StartScreen(uiState, viewModel, ringtonePickerLauncher)
             uiState.isRunning -> WorkoutInProgress(uiState, viewModel)
-            uiState.isFinished -> WorkoutSummary(viewModel)
+            uiState.showWorkoutFinished -> WorkoutSummary(viewModel) // Changed from isFinished
             else -> WorkoutReady(uiState, viewModel)
         }
     }
@@ -326,7 +325,6 @@ fun TimeInput(
 @Composable
 fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
     val configState = uiState.configState
-    val numberOfIntervals = configState.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -340,27 +338,28 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        item {
-            OutlinedTextField(
-                value = configState.numberOfIntervalsInput,
-                onValueChange = { viewModel.setNumberOfIntervalsInput(it) },
-                label = { Text("Intervallien lukumäärä (2-6)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.width(200.dp),
-                singleLine = true,
-                isError = configState.numberOfIntervalsInput.toIntOrNull()?.let { it !in 2..6 } ?: configState.numberOfIntervalsInput.isNotEmpty()
-            )
+        itemsIndexed(configState.intervalMinutesInput) { index, _ ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TimeInput(
+                    label = "Intervalli ${index + 1}",
+                    minutesValue = configState.intervalMinutesInput[index],
+                    onMinutesChange = { viewModel.setIntervalMinutesInput(index, it) },
+                    secondsValue = configState.intervalSecondsInput[index],
+                    onSecondsChange = { viewModel.setIntervalSecondsInput(index, it) }
+                )
+                if (configState.intervalMinutesInput.size > 1) {
+                    IconButton(onClick = { viewModel.removeInterval(index) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Poista intervalli ${index + 1}")
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        items(count = numberOfIntervals) { index ->
-            TimeInput(
-                label = "Intervalli ${index + 1}",
-                minutesValue = configState.intervalMinutesInput[index],
-                onMinutesChange = { viewModel.setIntervalMinutesInput(index, it) },
-                secondsValue = configState.intervalSecondsInput[index],
-                onSecondsChange = { viewModel.setIntervalSecondsInput(index, it) }
-            )
+        item {
+            Button(onClick = { viewModel.addInterval() }) {
+                Text("+ Lisää intervalli")
+            }
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -368,10 +367,9 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             OutlinedTextField(
                 value = configState.roundsInput,
                 onValueChange = { viewModel.setRoundsInput(it) },
-                label = { Text("Kierrosten määrä") },
+                label = { Text("Kierrokset") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                isError = configState.roundsInput.isNotEmpty() && (configState.roundsInput.toIntOrNull() == null || configState.roundsInput.toIntOrNull()!! < 1)
+                modifier = Modifier.width(200.dp)
             )
             Spacer(modifier = Modifier.height(32.dp))
         }
@@ -379,7 +377,7 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         item {
             Row {
                 Button(onClick = { uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } }) {
-                    Text("Tallenna")
+                    Text("Valmis")
                 }
                 Spacer(modifier = Modifier.width(16.dp))
                 Button(onClick = { viewModel.cancelDefiningWorkout() }) {
@@ -391,36 +389,27 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 }
 
 @Composable
-fun NewWorkoutNameDialog(viewModel: TimerViewModel) {
-    var workoutName by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = { viewModel.cancelNameNewWorkout() },
-        title = { Text("Uusi harjoitus") },
-        text = {
-            OutlinedTextField(
-                value = workoutName,
-                onValueChange = { workoutName = it },
-                label = { Text("Harjoituksen nimi") },
-                singleLine = true
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { 
-                    viewModel.nameNewWorkout(workoutName)
-                },
-                enabled = workoutName.isNotBlank()
-            ) {
-                Text("Luo")
-            }
-        },
-        dismissButton = {
-            Button(onClick = { viewModel.cancelNameNewWorkout() }) {
-                Text("Peruuta")
-            }
+fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(text = uiState.runState.currentPhaseName, style = MaterialTheme.typography.headlineMedium)
+        Text(
+            text = TimeFormatter.formatTime(uiState.runState.remainingTimeInPhase),
+            style = MaterialTheme.typography.displayLarge
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Kokonaisaika: ${TimeFormatter.formatTime(uiState.runState.remainingTotalTime)}",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Spacer(modifier = Modifier.height(32.dp))
+        Button(onClick = { viewModel.stopWorkout() }) {
+            Text("Pysäytä")
         }
-    )
+    }
 }
 
 @Composable
@@ -430,59 +419,45 @@ fun WorkoutReady(uiState: TimerUiState, viewModel: TimerViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (uiState.loadedPresetName != null) {
-            Text("Ladattu: ${uiState.loadedPresetName}", style = MaterialTheme.typography.headlineSmall)
-            Spacer(modifier = Modifier.height(16.dp))
+        uiState.loadedPresetName?.let {
+            Text(text = it, style = MaterialTheme.typography.headlineMedium)
         }
-        Text("Harjoitus on valmis alkamaan!", style = MaterialTheme.typography.titleLarge)
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("Kesto: ${TimeFormatter.formatTime(uiState.runState.totalWorkoutTime)}")
+        Text(text = "Kokonaiskesto: ${TimeFormatter.formatTime(uiState.runState.totalWorkoutTime)}")
+        Text(text = "Kierroksia: ${uiState.runState.rounds}")
+        Text(text = "Intervalleja: ${uiState.runState.numberOfIntervals}")
         Spacer(modifier = Modifier.height(32.dp))
-        Button(onClick = { viewModel.startWorkout() }) {
-            Text("Aloita")
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = { viewModel.resetWorkout() }) {
-            Text("Nollaa")
-        }
-    }
-}
-
-@Composable
-fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text("Aikaa jäljellä: ${TimeFormatter.formatTime(uiState.runState.remainingTotalTime)}", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(uiState.runState.currentPhaseName, style = MaterialTheme.typography.titleLarge)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text("Vaiheen kesto: ${TimeFormatter.formatTime(uiState.runState.remainingTimeInPhase)}")
-        Spacer(modifier = Modifier.height(32.dp))
-        Button(onClick = { viewModel.stopWorkout() }) {
-            Text("Pysäytä")
+        Row {
+            Button(onClick = { viewModel.startWorkout() }) {
+                Text("Aloita")
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Button(onClick = { viewModel.resetWorkout() }) {
+                Text("Nollaa")
+            }
         }
     }
 }
 
 @Composable
 fun WorkoutSummary(viewModel: TimerViewModel) {
+    val uiState by viewModel.uiState.collectAsState()
+
     Column(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text("Hienoa työtä!", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("Harjoitus on valmis.", style = MaterialTheme.typography.titleLarge)
+        Text(text = "Hienoa!", style = MaterialTheme.typography.headlineLarge)
+        uiState.loadedPresetName?.let {
+            Text(text = "Harjoitus '$it' on suoritettu.", style = MaterialTheme.typography.bodyLarge)
+        }
         Spacer(modifier = Modifier.height(32.dp))
         Button(onClick = { viewModel.resetWorkout() }) {
-            Text("Palaa alkuun")
+            Text("OK")
         }
     }
 }
+
 
 @Composable
 fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
@@ -496,15 +471,11 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { viewModel.loadPreset(workout) }
-                            .padding(8.dp),
+                            .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
-                            Text(workout.name, style = MaterialTheme.typography.bodyLarge)
-                            Text("Kierroksia: ${workout.rounds}", style = MaterialTheme.typography.bodySmall)
-                            Text("Intervallit: ${workout.intervals.joinToString { TimeFormatter.format(it) }}", style = MaterialTheme.typography.bodySmall)
-                        }
+                        Text(workout.name)
                         IconButton(onClick = { viewModel.deleteWorkout(workout) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
                         }
@@ -527,24 +498,28 @@ fun HistoryDialog(viewModel: TimerViewModel, completedWorkouts: List<CompletedWo
         title = { Text("Harjoitushistoria") },
         text = {
             LazyColumn {
-                items(completedWorkouts) { workout ->
+                items(completedWorkouts.reversed()) { workout ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
                             Text(workout.name, style = MaterialTheme.typography.bodyLarge)
-                            Text(TimeFormatter.formatTimestamp(workout.timestamp), style = MaterialTheme.typography.bodyMedium)
-                            Text("Kierroksia: ${workout.rounds}", style = MaterialTheme.typography.bodySmall)
-                            Text("Intervallit: ${workout.intervals.joinToString { TimeFormatter.format(it) }}", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                text = TimeFormatter.formatTimestamp(workout.timestamp),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = "Kesto: ${TimeFormatter.format(workout.intervals.sum() * workout.rounds)}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                         IconButton(onClick = { viewModel.deleteCompletedWorkout(workout) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
+                            Icon(Icons.Default.Delete, contentDescription = "Poista historia")
                         }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         },
@@ -557,11 +532,43 @@ fun HistoryDialog(viewModel: TimerViewModel, completedWorkouts: List<CompletedWo
 }
 
 @Composable
+fun NewWorkoutNameDialog(viewModel: TimerViewModel) {
+    var name by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = { viewModel.cancelNameNewWorkout() },
+        title = { Text("Anna harjoitukselle nimi") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Nimi") },
+                singleLine = true
+            )
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (name.isNotBlank()) {
+                    viewModel.nameNewWorkout(name)
+                }
+            }) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            Button(onClick = { viewModel.cancelNameNewWorkout() }) {
+                Text("Peruuta")
+            }
+        }
+    )
+}
+
+@Composable
 fun SoundNotSelectedDialog(viewModel: TimerViewModel) {
     AlertDialog(
         onDismissRequest = { viewModel.hideSoundNotSelectedError() },
         title = { Text("Virhe") },
-        text = { Text("Valitse hälytysääni ennen harjoituksen luomista tai lataamista.") },
+        text = { Text("Valitse hälytysääni ennen jatkamista.") },
         confirmButton = {
             Button(onClick = { viewModel.hideSoundNotSelectedError() }) {
                 Text("OK")
