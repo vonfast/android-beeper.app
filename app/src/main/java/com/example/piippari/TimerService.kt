@@ -95,6 +95,8 @@ class TimerService : Service() {
             loadedPresetName = loadedPresetName
         )
 
+        playSound()
+
         timer = object : CountDownTimer(totalWorkoutTime, 1000) {
             var currentPhase: String? = null
             override fun onTick(millisUntilFinished: Long) {
