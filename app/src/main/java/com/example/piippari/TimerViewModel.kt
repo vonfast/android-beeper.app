@@ -331,4 +331,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             )
         }
     }
+
+    fun onPermissionRequested() {
+        _uiState.value = _uiState.value.copy(permissionRequested = true)
+    }
 }

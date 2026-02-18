@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PiippariTheme {
-                var permissionRequested by remember { mutableStateOf(false) }
+                val uiState by timerViewModel.uiState.collectAsState()
 
                 LaunchedEffect(Unit) {
                     timerViewModel.closeAppEvent.collectLatest { 
@@ -130,8 +130,8 @@ class MainActivity : ComponentActivity() {
                 // Tarkista ja pyydä tarkkojen hälytysten lupa
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     RequestExactAlarmPermission(
-                        alreadyRequested = permissionRequested,
-                        onRequested = { permissionRequested = true }
+                        alreadyRequested = uiState.permissionRequested,
+                        onRequested = { timerViewModel.onPermissionRequested() }
                     )
                 }
 
