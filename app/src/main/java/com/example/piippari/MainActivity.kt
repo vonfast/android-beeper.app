@@ -98,7 +98,6 @@ object TimeFormatter {
 class MainActivity : ComponentActivity() {
 
     private val timerViewModel: TimerViewModel by viewModels()
-    private var permissionRequested = false
 
     private val ringtonePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -120,6 +119,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             PiippariTheme {
+                var permissionRequested by remember { mutableStateOf(false) }
+
                 LaunchedEffect(Unit) {
                     timerViewModel.closeAppEvent.collectLatest { 
                         finish()
@@ -143,7 +144,6 @@ class MainActivity : ComponentActivity() {
 /**
  * Komponentti tarkan hälytyksen luvan pyytämiseen
  */
-@Suppress("UNUSED_VARIABLE")
 @Composable
 fun RequestExactAlarmPermission(
     alreadyRequested: Boolean,
@@ -193,7 +193,7 @@ fun WorkoutScreen(
             }
             !uiState.isWorkoutDefined -> StartScreen(uiState, viewModel, ringtonePickerLauncher)
             uiState.isRunning -> WorkoutInProgress(uiState, viewModel)
-            uiState.showWorkoutFinished -> WorkoutSummary(viewModel) // Changed from isFinished
+            uiState.showWorkoutFinished -> WorkoutSummary(viewModel)
             else -> WorkoutReady(uiState, viewModel)
         }
     }
@@ -335,10 +335,12 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item {
-            Text(
-                text = "Määritä harjoitus: ${uiState.loadedPresetName}",
-                style = MaterialTheme.typography.headlineSmall
-            )
+            uiState.loadedPresetName?.let {
+                Text(
+                    text = "Määritä harjoitus: $it",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+            }
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -391,10 +393,13 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 
         item {
             Row {
-                Button(onClick = { 
-                    focusManager.clearFocus()
-                    uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } 
-                }) {
+                Button(
+                    onClick = { 
+                        focusManager.clearFocus()
+                        uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } 
+                    },
+                    enabled = uiState.loadedPresetName != null
+                ) {
                     Text("Valmis")
                 }
                 Spacer(modifier = Modifier.width(16.dp))
@@ -493,7 +498,13 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(workout.name)
+                        Column {
+                            Text(workout.name, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = "Kierrokset: ${workout.rounds}, Intervallit: ${workout.intervals.size}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         IconButton(onClick = { viewModel.deleteWorkout(workout) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Poista harjoitus")
                         }
@@ -565,11 +576,10 @@ fun NewWorkoutNameDialog(viewModel: TimerViewModel) {
             )
         },
         confirmButton = {
-            Button(onClick = {
-                if (name.isNotBlank()) {
-                    viewModel.nameNewWorkout(name)
-                }
-            }) {
+            Button(
+                onClick = { viewModel.nameNewWorkout(name) },
+                enabled = name.isNotBlank()
+            ) {
                 Text("OK")
             }
         },
