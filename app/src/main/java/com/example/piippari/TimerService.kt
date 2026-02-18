@@ -111,7 +111,7 @@ class TimerService : Service() {
             }
 
             override fun onFinish() {
-                playSound()
+                playFinishSound()
                 _timerState.value = _timerState.value.copy(
                     isRunning = false,
                     isFinished = true,
@@ -142,6 +142,23 @@ class TimerService : Service() {
                     mediaPlayer = MediaPlayer.create(this@TimerService, uri)
                     mediaPlayer?.start()
                     delay(mediaPlayer?.duration?.toLong() ?: 3000L)
+                }
+            } finally {
+                mediaPlayer?.release()
+            }
+        }
+    }
+
+    private fun playFinishSound() {
+        soundJob?.cancel()
+        soundJob = serviceScope.launch {
+            var mediaPlayer: MediaPlayer? = null
+            try {
+                soundUri?.let { uri ->
+                    mediaPlayer = MediaPlayer.create(this@TimerService, uri)
+                    mediaPlayer?.isLooping = true
+                    mediaPlayer?.start()
+                    delay(5000L)
                 }
             } finally {
                 mediaPlayer?.release()
