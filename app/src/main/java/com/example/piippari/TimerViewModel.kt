@@ -70,6 +70,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             .distinctUntilChanged()
             .onEach { isFinished ->
                 if (isFinished) {
+                    // Kirjaa harjoitus vain, jos se on tallennettu esiasetus, jolla on nimi.
+                    // Nimeämättömiä harjoituksia ei kirjata.
                     _uiState.value.loadedPresetName?.let { name ->
                         logWorkout(name)
                     }
@@ -92,6 +94,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         allWorkouts = repository.getAllWorkouts()
         allCompletedWorkouts = historyRepository.getAllCompletedWorkouts()
         Intent(application, TimerService::class.java).also { intent ->
+            application.startService(intent)
             application.bindService(intent, this, Context.BIND_AUTO_CREATE)
         }
     }
@@ -106,6 +109,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             timerStateJob = null
             finishedStateJob = null
         }
+    }
+
+    private fun calculateTotalTime(intervals: List<Int>, rounds: Int): Long {
+        return intervals.sumOf { it.toLong() } * rounds
     }
 
     fun onCloseApp() {
@@ -179,7 +186,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
         if (rounds > 0 && intervals.all { it > 0 }) {
             saveWorkout(name, intervals, rounds)
-            val totalTime = intervals.sumOf { it.toLong() } * rounds
+            val totalTime = calculateTotalTime(intervals, rounds)
             _uiState.value = _uiState.value.copy(
                 isDefiningWorkout = false,
                 isWorkoutDefined = true,
@@ -211,7 +218,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun stopWorkout() {
-        _uiState.value = _uiState.value.copy(isRunning = false, runState = _uiState.value.runState.copy(remainingTotalTime = 0L))
         val intent = Intent(getApplication(), TimerService::class.java).apply {
             action = TimerService.ACTION_STOP
         }
@@ -219,9 +225,9 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun resetWorkout() {
+        // Luo uusi oletustila, mutta säilytä valittu ääni-URI.
         _uiState.value = TimerUiState().copy(
-            selectedSoundUri = _uiState.value.selectedSoundUri,
-            showWorkoutFinished = false
+            selectedSoundUri = _uiState.value.selectedSoundUri
         )
     }
 
@@ -258,7 +264,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun loadPreset(workout: Workout) {
-        val totalTime = workout.intervals.sumOf { it.toLong() } * workout.rounds
+        val totalTime = calculateTotalTime(workout.intervals, workout.rounds)
         _uiState.value = _uiState.value.copy(
             configState = WorkoutConfigState.fromWorkout(workout),
             isDefiningWorkout = false,
