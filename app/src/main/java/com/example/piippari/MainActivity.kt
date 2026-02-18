@@ -291,15 +291,23 @@ fun TimeInput(
     onMinutesChange: (String) -> Unit,
     secondsValue: String,
     onSecondsChange: (String) -> Unit,
-    isError: Boolean
+    isIntervalError: Boolean
 ) {
-    val localMinutesError = minutesValue.isNotEmpty() && minutesValue.toIntOrNull() == null
-    val localSecondsError = secondsValue.isNotEmpty() && (secondsValue.toIntOrNull() == null || secondsValue.toIntOrNull()?.let { it > 59 } == true)
+    val minutesParseError = minutesValue.isNotEmpty() && minutesValue.toIntOrNull() == null
+    val secondsParseError = secondsValue.isNotEmpty() && secondsValue.toIntOrNull() == null
+    val secondsRangeError = secondsValue.toIntOrNull()?.let { it > 59 } == true
+
+    val minutesSupportingText = if (minutesParseError) "Virheellinen luku" else null
+    val secondsSupportingText = when {
+        secondsParseError -> "Virheellinen luku"
+        secondsRangeError -> "Max 59"
+        else -> null
+    }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = label, style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             OutlinedTextField(
                 value = minutesValue,
                 onValueChange = onMinutesChange,
@@ -307,10 +315,13 @@ fun TimeInput(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(100.dp),
                 singleLine = true,
-                isError = isError || localMinutesError
+                isError = minutesParseError || isIntervalError,
+                supportingText = {
+                    minutesSupportingText?.let { Text(it) }
+                }
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(":", style = MaterialTheme.typography.headlineMedium)
+            Text(":", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 8.dp))
             Spacer(modifier = Modifier.width(8.dp))
             OutlinedTextField(
                 value = secondsValue,
@@ -319,7 +330,18 @@ fun TimeInput(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(100.dp),
                 singleLine = true,
-                isError = isError || localSecondsError
+                isError = secondsParseError || secondsRangeError || isIntervalError,
+                supportingText = {
+                    secondsSupportingText?.let { Text(it) }
+                }
+            )
+        }
+        if (isIntervalError) {
+            Text(
+                "Aika ei voi olla nolla.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
     }
@@ -354,7 +376,7 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
                     onMinutesChange = { viewModel.setIntervalMinutesInput(index, it) },
                     secondsValue = configState.intervalSecondsInput[index],
                     onSecondsChange = { viewModel.setIntervalSecondsInput(index, it) },
-                    isError = isIntervalError
+                    isIntervalError = isIntervalError
                 )
                 if (configState.intervalMinutesInput.size > 1) {
                     IconButton(onClick = { viewModel.removeInterval(index) }) {
@@ -376,8 +398,10 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         }
 
         item {
-            val isRoundsError =
-                uiState.isError && ((configState.roundsInput.toIntOrNull() ?: 0) <= 0)
+            val rounds = configState.roundsInput.toIntOrNull()
+            val isRoundsError = uiState.isError && (rounds == null || rounds <= 0)
+            val roundsSupportingText = if (isRoundsError) "Kierrosten määrä on oltava vähintään 1." else null
+
             OutlinedTextField(
                 value = configState.roundsInput,
                 onValueChange = { viewModel.setRoundsInput(it) },
@@ -392,7 +416,10 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
                     }
                 ),
                 modifier = Modifier.width(200.dp),
-                isError = isRoundsError
+                isError = isRoundsError,
+                supportingText = {
+                    roundsSupportingText?.let { Text(it) }
+                }
             )
             Spacer(modifier = Modifier.height(32.dp))
         }
