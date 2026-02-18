@@ -16,10 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
@@ -55,20 +53,15 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         timerServiceManager.timerState
             .filterNotNull()
             .onEach { timerState ->
+                val wasFinished = _uiState.value.isFinished
                 _uiState.value = _uiState.value.copy(
                     isRunning = timerState.isRunning,
                     isPaused = timerState.isPaused,
                     isFinished = timerState.isFinished,
                     runState = timerState.runState
                 )
-            }.launchIn(viewModelScope)
 
-        timerServiceManager.timerState
-            .filterNotNull()
-            .map { it.isFinished }
-            .distinctUntilChanged()
-            .onEach { isFinished ->
-                if (isFinished && isWorkoutLogged.compareAndSet(false, true)) {
+                if (timerState.isFinished && !wasFinished && isWorkoutLogged.compareAndSet(false, true)) {
                     _uiState.value.workoutName?.let {
                         logWorkout(it)
                     }
