@@ -81,7 +81,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         timerServiceManager.disconnect()
-        if (!_uiState.value.isRunning && !_uiState.value.isPaused) {
+        if (!_uiState.value.isRunning && !_uiState.value.isPaused && !_uiState.value.isFinished) {
             timerServiceManager.stopService()
         }
     }
