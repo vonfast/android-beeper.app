@@ -8,6 +8,7 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import com.example.piippari.data.TimerUiState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,16 +23,20 @@ class TimerServiceManagerImpl(
     private var timerService: TimerService.TimerBinder? = null
     private val _timerState = MutableStateFlow<TimerUiState?>(null)
     override val timerState: StateFlow<TimerUiState?> = _timerState.asStateFlow()
+    private var timerStateJob: Job? = null
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
         val binder = service as TimerService.TimerBinder
         timerService = binder
-        binder.timerState
+        timerStateJob?.cancel()
+        timerStateJob = binder.timerState
             .onEach { _timerState.value = it }
             .launchIn(externalScope)
     }
 
     override fun onServiceDisconnected(arg0: ComponentName) {
+        timerStateJob?.cancel()
+        timerStateJob = null
         timerService = null
         _timerState.value = null
     }
