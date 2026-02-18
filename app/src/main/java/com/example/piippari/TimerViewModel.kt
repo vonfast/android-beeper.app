@@ -47,6 +47,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
     private var isBound = false
+    private var isWorkoutLogged = false
     private var timerStateJob: Job? = null
     private var finishedStateJob: Job? = null
 
@@ -69,7 +70,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             .map { it.isFinished }
             .distinctUntilChanged()
             .onEach { isFinished ->
-                if (isFinished) {
+                if (isFinished && !isWorkoutLogged) {
+                    isWorkoutLogged = true // Estä uudelleenkirjaus, jos palveluyhteys katkeaa ja palautuu.
                     // Kirjaa harjoitus vain, jos se on tallennettu esiasetus, jolla on nimi.
                     // Nimeämättömiä harjoituksia ei kirjata.
                     _uiState.value.loadedPresetName?.let { name ->
@@ -185,6 +187,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         val rounds = config.roundsInput.toIntOrNull() ?: 0
 
         if (rounds > 0 && intervals.all { it > 0 }) {
+            isWorkoutLogged = false
             saveWorkout(name, intervals, rounds)
             val totalTime = calculateTotalTime(intervals, rounds)
             _uiState.value = _uiState.value.copy(
@@ -225,7 +228,9 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun resetWorkout() {
+        isWorkoutLogged = false
         // Luo uusi oletustila, mutta säilytä valittu ääni-URI.
+        // Tämä nollaa epäsuorasti myös muut tilat, kuten isWorkoutDefined ja showWorkoutFinished.
         _uiState.value = TimerUiState().copy(
             selectedSoundUri = _uiState.value.selectedSoundUri
         )
@@ -264,6 +269,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun loadPreset(workout: Workout) {
+        isWorkoutLogged = false
         val totalTime = calculateTotalTime(workout.intervals, workout.rounds)
         _uiState.value = _uiState.value.copy(
             configState = WorkoutConfigState.fromWorkout(workout),
