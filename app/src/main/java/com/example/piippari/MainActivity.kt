@@ -58,14 +58,18 @@ import androidx.core.content.IntentCompat
 import com.example.piippari.data.TimerUiState
 import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
  * Yhteinen apuobjekti ajanmuotoiluun
  */
 object TimeFormatter {
+    private val timestampFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+        .withZone(ZoneId.systemDefault())
+
     /**
      * Muotoilee sekunnit muotoon "X min Y sek"
      */
@@ -78,8 +82,7 @@ object TimeFormatter {
      * Muotoilee aikaleiman muotoon "dd.MM.yyyy HH:mm"
      */
     fun formatTimestamp(timestamp: Long): String {
-        val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
-        return sdf.format(Date(timestamp))
+        return timestampFormatter.withLocale(Locale.getDefault()).format(Instant.ofEpochMilli(timestamp))
     }
 
     /**
