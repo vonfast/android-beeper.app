@@ -28,7 +28,7 @@ class TimerService : Service() {
     private var loadedPresetName: String? = null
 
     inner class TimerBinder : Binder() {
-        fun getService(): TimerService = this@TimerService
+        val timerState: StateFlow<TimerUiState> get() = this@TimerService.timerState
     }
 
     override fun onBind(intent: Intent): IBinder = binder

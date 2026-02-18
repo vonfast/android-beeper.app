@@ -41,16 +41,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     val allWorkouts: Flow<List<Workout>>
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
-    private var timerService: TimerService? = null
     private var isBound = false
     private var timerStateJob: Job? = null
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
         val binder = service as TimerService.TimerBinder
-        timerService = binder.getService()
         isBound = true
         timerStateJob?.cancel()
-        timerStateJob = timerService?.timerState?.onEach { timerState ->
+        timerStateJob = binder.timerState.onEach { timerState ->
             _uiState.value = _uiState.value.copy(
                 isRunning = timerState.isRunning,
                 isFinished = timerState.isFinished,
@@ -63,13 +61,13 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
                     logWorkout(name)
                 }
             }
-        }?.launchIn(viewModelScope)
+        }.launchIn(viewModelScope)
     }
 
     override fun onServiceDisconnected(arg0: ComponentName) {
         timerStateJob?.cancel()
+        timerStateJob = null
         isBound = false
-        timerService = null
     }
 
     init {
@@ -89,7 +87,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             getApplication<Application>().unbindService(this)
             isBound = false
             timerStateJob?.cancel()
-            timerService = null
+            timerStateJob = null
         }
     }
 
