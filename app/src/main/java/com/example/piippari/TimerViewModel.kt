@@ -194,8 +194,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (!_uiState.value.isWorkoutDefined) return
 
-        prepareForNewWorkout()
-
         val runState = _uiState.value.runState
         timerServiceManager.startWorkout(
             intervals = runState.intervalsInSeconds,
