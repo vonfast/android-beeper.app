@@ -493,6 +493,7 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
                         val seconds = intervalInSeconds % 60
                         String.format(Locale.getDefault(), "%d:%02d", minutes, seconds)
                     }
+                    val totalDurationInSeconds = workout.intervals.sum() * workout.rounds
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -509,6 +510,10 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
                             )
                             Text(
                                 text = "Intervallit: $intervalsFormatted",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                text = "Kesto: ${TimeFormatter.format(totalDurationInSeconds)}",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
