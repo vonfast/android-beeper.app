@@ -193,7 +193,7 @@ fun WorkoutScreen(
             }
             !uiState.isWorkoutDefined -> StartScreen(uiState, viewModel, ringtonePickerLauncher)
             uiState.isRunning -> WorkoutInProgress(uiState, viewModel)
-            uiState.showWorkoutFinished -> WorkoutSummary(viewModel)
+            uiState.showWorkoutFinished -> WorkoutSummary(uiState, viewModel)
             else -> WorkoutReady(uiState, viewModel)
         }
     }
@@ -462,9 +462,7 @@ fun WorkoutReady(uiState: TimerUiState, viewModel: TimerViewModel) {
 }
 
 @Composable
-fun WorkoutSummary(viewModel: TimerViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
-
+fun WorkoutSummary(uiState: TimerUiState, viewModel: TimerViewModel) {
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -522,12 +520,14 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
 
 @Composable
 fun HistoryDialog(viewModel: TimerViewModel, completedWorkouts: List<CompletedWorkout>) {
+    val reversedWorkouts = remember(completedWorkouts) { completedWorkouts.reversed() }
+
     AlertDialog(
         onDismissRequest = { viewModel.hideHistoryDialog() },
         title = { Text("Harjoitushistoria") },
         text = {
             LazyColumn {
-                items(completedWorkouts.reversed()) { workout ->
+                items(reversedWorkouts) { workout ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
