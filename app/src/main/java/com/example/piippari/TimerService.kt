@@ -13,11 +13,14 @@ import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -25,8 +28,8 @@ class TimerService : Service() {
 
     private val binder = TimerBinder()
     private var timer: CountDownTimer? = null
-    private var mediaPlayer: MediaPlayer? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var soundJob: Job? = null
 
     private val _timerState = MutableStateFlow(TimerUiState())
     val timerState: StateFlow<TimerUiState> = _timerState.asStateFlow()
@@ -49,7 +52,7 @@ class TimerService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         timer?.cancel()
-        mediaPlayer?.release()
+        soundJob?.cancel()
         serviceScope.cancel()
     }
 
@@ -118,22 +121,22 @@ class TimerService : Service() {
     private fun stopTimer() {
         timer?.cancel()
         timer = null
-        mediaPlayer?.release()
-        mediaPlayer = null
+        soundJob?.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     private fun playSound() {
-        soundUri?.let { uri ->
-            mediaPlayer?.release()
-            mediaPlayer = MediaPlayer.create(this, uri)?.apply {
-                setOnCompletionListener { mp ->
-                    mp.release()
-                    if (mediaPlayer === this) {
-                        mediaPlayer = null
-                    }
+        soundJob?.cancel()
+        soundJob = serviceScope.launch {
+            var mediaPlayer: MediaPlayer? = null
+            try {
+                soundUri?.let { uri ->
+                    mediaPlayer = MediaPlayer.create(this@TimerService, uri)
+                    mediaPlayer?.start()
+                    delay(3000)
                 }
-                start()
+            } finally {
+                mediaPlayer?.release()
             }
         }
     }
@@ -144,7 +147,7 @@ class TimerService : Service() {
         var phaseStartTime = 0L
 
         repeat(rounds) { roundIndex ->
-            intervals.forEachIndexed { index, intervalInSeconds ->
+            for ((index, intervalInSeconds) in intervals.withIndex()) {
                 val intervalMillis = TimeUnit.SECONDS.toMillis(intervalInSeconds.toLong())
                 val intervalEnd = phaseStartTime + intervalMillis
                 if (elapsedMillis < intervalEnd) {
