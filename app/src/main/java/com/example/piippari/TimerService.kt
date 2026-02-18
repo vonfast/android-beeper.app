@@ -39,6 +39,7 @@ class TimerService : Service() {
     private var intervals: List<Int> = emptyList()
     private var rounds: Int = 0
     private var totalWorkoutTime: Long = 0
+    private var remainingTime: Long = 0
     private var loadedPresetName: String? = null
     private var soundUri: Uri? = null
 
@@ -69,8 +70,15 @@ class TimerService : Service() {
                     if (it.isNotEmpty()) soundUri = it.toUri()
                 }
                 totalWorkoutTime = (intervals.sum() * rounds).toLong() * 1000
+                remainingTime = totalWorkoutTime
                 startForegroundService()
-                startTimer()
+                startTimer(remainingTime)
+            }
+            ACTION_PAUSE -> {
+                pauseTimer()
+            }
+            ACTION_RESUME -> {
+                resumeTimer()
             }
             ACTION_STOP -> {
                 _timerState.value = _timerState.value.copy(isRunning = false, runState = _timerState.value.runState.copy(remainingTotalTime = 0L))
@@ -81,11 +89,12 @@ class TimerService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startTimer() {
+    private fun startTimer(time: Long) {
         timer?.cancel()
         _timerState.value = _timerState.value.copy(
             isRunning = true,
             isFinished = false,
+            isPaused = false,
             runState = WorkoutRunState(
                 intervalsInSeconds = intervals,
                 rounds = rounds,
@@ -97,9 +106,10 @@ class TimerService : Service() {
 
         playSound()
 
-        timer = object : CountDownTimer(totalWorkoutTime, 1000) {
+        timer = object : CountDownTimer(time, 1000) {
             var currentPhase: String? = null
             override fun onTick(millisUntilFinished: Long) {
+                remainingTime = millisUntilFinished
                 updateUiState(millisUntilFinished)
                 updateNotification(millisUntilFinished)
                 if (currentPhase != _timerState.value.runState.currentPhaseName) {
@@ -115,6 +125,7 @@ class TimerService : Service() {
                 _timerState.value = _timerState.value.copy(
                     isRunning = false,
                     isFinished = true,
+                    isPaused = false,
                     runState = _timerState.value.runState.copy(
                         remainingTotalTime = 0L,
                         currentPhaseName = "Valmis!",
@@ -124,6 +135,16 @@ class TimerService : Service() {
                 stopTimer(cancelSound = false)
             }
         }.start()
+    }
+
+    private fun pauseTimer() {
+        timer?.cancel()
+        soundJob?.cancel()
+        _timerState.value = _timerState.value.copy(isRunning = false, isPaused = true)
+    }
+
+    private fun resumeTimer() {
+        startTimer(remainingTime)
     }
 
     private fun stopTimer(cancelSound: Boolean = true) {
@@ -227,6 +248,8 @@ class TimerService : Service() {
 
     companion object {
         const val ACTION_START = "com.example.piippari.TimerService.ACTION_START"
+        const val ACTION_PAUSE = "com.example.piippari.TimerService.ACTION_PAUSE"
+        const val ACTION_RESUME = "com.example.piippari.TimerService.ACTION_RESUME"
         const val ACTION_STOP = "com.example.piippari.TimerService.ACTION_STOP"
         const val EXTRA_INTERVALS = "com.example.piippari.TimerService.EXTRA_INTERVALS"
         const val EXTRA_ROUNDS = "com.example.piippari.TimerService.EXTRA_ROUNDS"

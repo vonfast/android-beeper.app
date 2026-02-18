@@ -38,6 +38,7 @@ data class TimerUiState(
     val isDefiningWorkout: Boolean = false,
     val isWorkoutDefined: Boolean = false,
     val isRunning: Boolean = false,
+    val isPaused: Boolean = false,
     val isFinished: Boolean = false,
     val showWorkoutFinished: Boolean = false,
 

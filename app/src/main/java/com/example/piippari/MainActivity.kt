@@ -189,7 +189,7 @@ fun WorkoutScreen(
                 WorkoutDefinition(uiState, viewModel)
             }
             !uiState.isWorkoutDefined -> StartScreen(uiState, viewModel, ringtonePickerLauncher)
-            uiState.isRunning -> WorkoutInProgress(uiState, viewModel)
+            uiState.isRunning || uiState.isPaused -> WorkoutInProgress(uiState, viewModel)
             uiState.showWorkoutFinished -> WorkoutSummary(uiState, viewModel)
             else -> WorkoutReady(uiState, viewModel)
         }
@@ -472,8 +472,20 @@ fun WorkoutInProgress(uiState: TimerUiState, viewModel: TimerViewModel) {
             style = MaterialTheme.typography.bodyLarge
         )
         Spacer(modifier = Modifier.height(32.dp))
-        Button(onClick = { viewModel.stopWorkout() }) {
-            Text("Pysäytä")
+        Row {
+            if (uiState.isPaused) {
+                Button(onClick = { viewModel.resumeWorkout() }) {
+                    Text("Jatka")
+                }
+            } else {
+                Button(onClick = { viewModel.pauseWorkout() }) {
+                    Text("Tauko")
+                }
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+            Button(onClick = { viewModel.stopWorkout() }) {
+                Text("Pysäytä")
+            }
         }
     }
 }

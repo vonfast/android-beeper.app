@@ -57,6 +57,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             .onEach { timerState ->
                 _uiState.value = _uiState.value.copy(
                     isRunning = timerState.isRunning,
+                    isPaused = timerState.isPaused,
                     isFinished = timerState.isFinished,
                     runState = timerState.runState
                 )
@@ -218,6 +219,20 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             putExtra(TimerService.EXTRA_ROUNDS, runState.rounds)
             putExtra(TimerService.EXTRA_PRESET_NAME, _uiState.value.workoutName)
             putExtra(TimerService.EXTRA_SOUND_URI, _uiState.value.selectedSoundUri.toString())
+        }
+        getApplication<Application>().startService(intent)
+    }
+
+    fun pauseWorkout() {
+        val intent = Intent(getApplication(), TimerService::class.java).apply {
+            action = TimerService.ACTION_PAUSE
+        }
+        getApplication<Application>().startService(intent)
+    }
+
+    fun resumeWorkout() {
+        val intent = Intent(getApplication(), TimerService::class.java).apply {
+            action = TimerService.ACTION_RESUME
         }
         getApplication<Application>().startService(intent)
     }
