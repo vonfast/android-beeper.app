@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -325,6 +326,7 @@ fun TimeInput(
 @Composable
 fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
     val configState = uiState.configState
+    val focusManager = LocalFocusManager.current
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -357,7 +359,10 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         }
 
         item {
-            Button(onClick = { viewModel.addInterval() }) {
+            Button(onClick = { 
+                focusManager.clearFocus()
+                viewModel.addInterval()
+            }) {
                 Text("+ Lisää intervalli")
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -376,7 +381,10 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
 
         item {
             Row {
-                Button(onClick = { uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } }) {
+                Button(onClick = { 
+                    focusManager.clearFocus()
+                    uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } 
+                }) {
                     Text("Valmis")
                 }
                 Spacer(modifier = Modifier.width(16.dp))
