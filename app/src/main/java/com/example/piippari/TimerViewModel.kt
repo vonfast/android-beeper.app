@@ -109,9 +109,15 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             timerStateJob = null
             finishedStateJob = null
         }
-        Intent(getApplication(), TimerService::class.java).also { intent ->
-            getApplication<Application>().stopService(intent)
+        if (!_uiState.value.isRunning) {
+            Intent(getApplication(), TimerService::class.java).also { intent ->
+                getApplication<Application>().stopService(intent)
+            }
         }
+    }
+
+    private fun prepareForNewWorkout() {
+        isWorkoutLogged.set(false)
     }
 
     private fun calculateTotalTime(intervals: List<Int>, rounds: Int): Long {
@@ -190,7 +196,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         val rounds = config.roundsInput.toIntOrNull() ?: 0
 
         if (rounds > 0 && intervals.all { it > 0 }) {
-            isWorkoutLogged.set(false)
+            prepareForNewWorkout()
             saveWorkout(config.name, intervals, rounds)
             val totalTime = calculateTotalTime(intervals, rounds)
             _uiState.value = _uiState.value.copy(
@@ -216,7 +222,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         }
         if (!_uiState.value.isWorkoutDefined) return
 
-        isWorkoutLogged.set(false)
+        prepareForNewWorkout()
 
         val runState = _uiState.value.runState
         val intent = Intent(getApplication(), TimerService::class.java).apply {
@@ -251,7 +257,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun resetWorkout() {
-        isWorkoutLogged.set(false)
+        prepareForNewWorkout()
         // Luo uusi oletustila, mutta säilytä valittu ääni-URI.
         // Tämä nollaa epäsuorasti myös muut tilat, kuten isWorkoutDefined ja showWorkoutFinished.
         _uiState.value = TimerUiState().copy(
@@ -298,7 +304,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun loadPreset(workout: Workout) {
-        isWorkoutLogged.set(false)
+        prepareForNewWorkout()
         val totalTime = calculateTotalTime(workout.intervals, workout.rounds)
         _uiState.value = _uiState.value.copy(
             configState = WorkoutConfigState.fromWorkout(workout),
