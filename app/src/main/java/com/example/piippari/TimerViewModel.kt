@@ -47,7 +47,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
     private var isBound = false
-    private var isWorkoutLogged = false
+    @Volatile private var isWorkoutLogged = false
     private var timerStateJob: Job? = null
     private var finishedStateJob: Job? = null
 
