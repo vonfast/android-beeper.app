@@ -23,12 +23,6 @@ class TimerServiceManagerImpl(
     private val _timerState = MutableStateFlow<TimerUiState?>(null)
     override val timerState: StateFlow<TimerUiState?> = _timerState.asStateFlow()
 
-    init {
-        Intent(application, TimerService::class.java).also { intent ->
-            application.startService(intent)
-        }
-    }
-
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
         val binder = service as TimerService.TimerBinder
         timerService = binder
