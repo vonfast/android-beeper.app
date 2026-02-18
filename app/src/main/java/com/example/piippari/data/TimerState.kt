@@ -3,6 +3,7 @@ package com.example.piippari.data
 import android.net.Uri
 
 data class WorkoutConfigState(
+    val name: String = "",
     val intervalMinutesInput: List<String> = listOf(""),
     val intervalSecondsInput: List<String> = listOf(""),
     val roundsInput: String = ""
@@ -13,6 +14,7 @@ data class WorkoutConfigState(
             val intervalSeconds = workout.intervals.map { (it % 60).toString() }
 
             return WorkoutConfigState(
+                name = workout.name,
                 intervalMinutesInput = intervalMinutes,
                 intervalSecondsInput = intervalSeconds,
                 roundsInput = workout.rounds.toString()
@@ -43,7 +45,7 @@ data class TimerUiState(
 
     val showLoadDialog: Boolean = false,
     val showHistoryDialog: Boolean = false,
-    val loadedPresetName: String? = null,
+    val workoutName: String? = null,
     val selectedSoundUri: Uri? = null,
     val showSoundNotSelectedError: Boolean = false,
     val permissionRequested: Boolean = false

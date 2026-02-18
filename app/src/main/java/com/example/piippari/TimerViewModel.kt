@@ -74,8 +74,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
                     isWorkoutLogged = true // Estä uudelleenkirjaus, jos palveluyhteys katkeaa ja palautuu.
                     // Kirjaa harjoitus vain, jos se on tallennettu esiasetus, jolla on nimi.
                     // Nimeämättömiä harjoituksia ei kirjata.
-                    _uiState.value.loadedPresetName?.let { name ->
-                        logWorkout(name)
+                    _uiState.value.workoutName?.let {
+                        logWorkout(it)
                     }
                 }
             }.launchIn(viewModelScope)
@@ -179,7 +179,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         _uiState.value = _uiState.value.copy(configState = _uiState.value.configState.copy(roundsInput = filteredInput))
     }
 
-    fun confirmWorkout(name: String) {
+    fun confirmWorkout() {
         val config = _uiState.value.configState
         val intervals = config.intervalMinutesInput.mapIndexed { i, min ->
             (min.toIntOrNull() ?: 0) * 60 + (config.intervalSecondsInput[i].toIntOrNull() ?: 0)
@@ -188,7 +188,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
         if (rounds > 0 && intervals.all { it > 0 }) {
             isWorkoutLogged = false
-            saveWorkout(name, intervals, rounds)
+            saveWorkout(config.name, intervals, rounds)
             val totalTime = calculateTotalTime(intervals, rounds)
             _uiState.value = _uiState.value.copy(
                 isDefiningWorkout = false,
@@ -200,7 +200,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
                     totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime),
                     numberOfIntervals = intervals.size
                 ),
-                loadedPresetName = name
+                workoutName = config.name
             )
         }
     }
@@ -217,7 +217,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             action = TimerService.ACTION_START
             putIntegerArrayListExtra(TimerService.EXTRA_INTERVALS, ArrayList(runState.intervalsInSeconds))
             putExtra(TimerService.EXTRA_ROUNDS, runState.rounds)
-            putExtra(TimerService.EXTRA_PRESET_NAME, _uiState.value.loadedPresetName)
+            putExtra(TimerService.EXTRA_PRESET_NAME, _uiState.value.workoutName)
             putExtra(TimerService.EXTRA_SOUND_URI, _uiState.value.selectedSoundUri.toString())
         }
         getApplication<Application>().startService(intent)
@@ -285,7 +285,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
                 totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime),
                 numberOfIntervals = workout.intervals.size
             ),
-            loadedPresetName = workout.name
+            workoutName = workout.name
         )
     }
 
@@ -297,8 +297,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         _showNameForNewWorkoutDialog.value = false
         _uiState.value = _uiState.value.copy(
             isDefiningWorkout = true,
-            loadedPresetName = name,
-            configState = WorkoutConfigState()
+            configState = WorkoutConfigState(name = name)
         )
     }
 

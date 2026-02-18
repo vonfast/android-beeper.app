@@ -335,12 +335,10 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item {
-            uiState.loadedPresetName?.let {
-                Text(
-                    text = "Määritä harjoitus: $it",
-                    style = MaterialTheme.typography.headlineSmall
-                )
-            }
+            Text(
+                text = "Määritä harjoitus: ${configState.name}",
+                style = MaterialTheme.typography.headlineSmall
+            )
             Spacer(modifier = Modifier.height(16.dp))
         }
 
@@ -396,9 +394,9 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
                 Button(
                     onClick = { 
                         focusManager.clearFocus()
-                        uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } 
+                        viewModel.confirmWorkout()
                     },
-                    enabled = uiState.loadedPresetName != null
+                    enabled = configState.name.isNotBlank()
                 ) {
                     Text("Valmis")
                 }
@@ -442,7 +440,7 @@ fun WorkoutReady(uiState: TimerUiState, viewModel: TimerViewModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        uiState.loadedPresetName?.let {
+        uiState.workoutName?.let {
             Text(text = it, style = MaterialTheme.typography.headlineMedium)
         }
         Text(text = "Kokonaiskesto: ${TimeFormatter.formatTime(uiState.runState.totalWorkoutTime)}")
@@ -469,7 +467,7 @@ fun WorkoutSummary(uiState: TimerUiState, viewModel: TimerViewModel) {
         verticalArrangement = Arrangement.Center
     ) {
         Text(text = "Hienoa!", style = MaterialTheme.typography.headlineLarge)
-        uiState.loadedPresetName?.let {
+        uiState.workoutName?.let {
             Text(text = "Harjoitus '$it' on suoritettu.", style = MaterialTheme.typography.bodyLarge)
         }
         Spacer(modifier = Modifier.height(32.dp))
