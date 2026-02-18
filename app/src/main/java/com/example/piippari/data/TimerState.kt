@@ -46,6 +46,7 @@ data class TimerUiState(
 
     val showLoadDialog: Boolean = false,
     val showHistoryDialog: Boolean = false,
+    val showNameForNewWorkoutDialog: Boolean = false,
     val workoutName: String? = null,
     val loadedPresetName: String? = null,
     val selectedSoundUri: Uri? = null,

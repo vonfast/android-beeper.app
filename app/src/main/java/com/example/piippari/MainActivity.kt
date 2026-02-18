@@ -177,8 +177,6 @@ fun WorkoutScreen(
     viewModel: TimerViewModel,
     ringtonePickerLauncher: ActivityResultLauncher<Intent>
 ) {
-    val showNameForNewWorkoutDialog by viewModel.showNameForNewWorkoutDialog.collectAsState()
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -198,7 +196,7 @@ fun WorkoutScreen(
     }
 
     // Dialogit
-    if (showNameForNewWorkoutDialog) {
+    if (uiState.showNameForNewWorkoutDialog) {
         NewWorkoutNameDialog(viewModel)
     }
 

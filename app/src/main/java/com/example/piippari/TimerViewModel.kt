@@ -40,9 +40,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     private val _closeAppEvent = MutableSharedFlow<Unit>()
     val closeAppEvent = _closeAppEvent.asSharedFlow()
 
-    private val _showNameForNewWorkoutDialog = MutableStateFlow(false)
-    val showNameForNewWorkoutDialog = _showNameForNewWorkoutDialog.asStateFlow()
-
     val allWorkouts: Flow<List<Workout>>
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
@@ -153,7 +150,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     fun startDefiningWorkout() {
         if (!validateSoundSelected()) return
-        _showNameForNewWorkoutDialog.value = true
+        _uiState.value = _uiState.value.copy(showNameForNewWorkoutDialog = true)
     }
 
     fun cancelDefiningWorkout() {
@@ -296,15 +293,15 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun nameNewWorkout(name: String) {
-        _showNameForNewWorkoutDialog.value = false
         _uiState.value = _uiState.value.copy(
+            showNameForNewWorkoutDialog = false,
             isDefiningWorkout = true,
             configState = WorkoutConfigState(name = name)
         )
     }
 
     fun cancelNameNewWorkout() {
-        _showNameForNewWorkoutDialog.value = false
+        _uiState.value = _uiState.value.copy(showNameForNewWorkoutDialog = false)
     }
 
     fun addInterval() {
