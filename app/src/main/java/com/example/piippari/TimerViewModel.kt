@@ -146,15 +146,15 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         }
     }
 
-    private fun validateSoundSelected(): Boolean {
-        return if (_uiState.value.selectedSoundUri == null) {
-            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
-            false
-        } else true
+    private fun isSoundSelected(): Boolean {
+        return _uiState.value.selectedSoundUri != null
     }
 
     fun startDefiningWorkout() {
-        if (!validateSoundSelected()) return
+        if (!isSoundSelected()) {
+            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
+            return
+        }
         _uiState.value = _uiState.value.copy(showNameForNewWorkoutDialog = true)
     }
 
@@ -211,7 +211,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     fun startWorkout() {
         if (_uiState.value.isRunning) return
-        if (!validateSoundSelected()) return
+        if (!isSoundSelected()) {
+            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
+            return
+        }
         if (!_uiState.value.isWorkoutDefined) return
 
         isWorkoutLogged.set(false)
@@ -258,7 +261,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun showLoadDialog() {
-        if (!validateSoundSelected()) return
+        if (!isSoundSelected()) {
+            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
+            return
+        }
         _uiState.value = _uiState.value.copy(showLoadDialog = true)
     }
 
@@ -267,7 +273,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun showHistoryDialog() {
-        if (!validateSoundSelected()) return
+        if (!isSoundSelected()) {
+            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
+            return
+        }
         _uiState.value = _uiState.value.copy(showHistoryDialog = true)
     }
 
