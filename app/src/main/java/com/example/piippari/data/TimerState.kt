@@ -57,4 +57,8 @@ data class TimerUiState(
 
     val workoutToDelete: Workout? = null,
     val completedWorkoutToDelete: CompletedWorkout? = null
-)
+) {
+    fun reset(): TimerUiState {
+        return TimerUiState(selectedSoundUri = this.selectedSoundUri)
+    }
+}

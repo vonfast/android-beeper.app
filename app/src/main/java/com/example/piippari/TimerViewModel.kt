@@ -258,11 +258,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     fun resetWorkout() {
         prepareForNewWorkout()
-        // Luo uusi oletustila, mutta säilytä valittu ääni-URI.
-        // Tämä nollaa epäsuorasti myös muut tilat, kuten isWorkoutDefined ja showWorkoutFinished.
-        _uiState.value = TimerUiState().copy(
-            selectedSoundUri = _uiState.value.selectedSoundUri
-        )
+        _uiState.value = _uiState.value.reset()
     }
 
     fun showLoadDialog() {
