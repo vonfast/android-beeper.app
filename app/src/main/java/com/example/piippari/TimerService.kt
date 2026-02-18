@@ -15,11 +15,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -38,6 +36,9 @@ class TimerService : Service() {
     private var totalWorkoutTime: Long = 0
     private var loadedPresetName: String? = null
     private var soundUri: Uri? = null
+
+    private lateinit var notificationManager: NotificationManager
+    private lateinit var notificationBuilder: NotificationCompat.Builder
 
     inner class TimerBinder : Binder() {
         val timerState: StateFlow<TimerUiState> get() = this@TimerService.timerState
@@ -67,6 +68,7 @@ class TimerService : Service() {
                 startTimer()
             }
             ACTION_STOP -> {
+                _timerState.value = _timerState.value.copy(isRunning = false, remainingTotalTime = 0L)
                 stopTimer()
                 stopSelf()
             }
@@ -116,27 +118,22 @@ class TimerService : Service() {
     private fun stopTimer() {
         timer?.cancel()
         timer = null
+        mediaPlayer?.release()
+        mediaPlayer = null
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     private fun playSound() {
         soundUri?.let { uri ->
             mediaPlayer?.release()
-            mediaPlayer = null
-
-            serviceScope.launch {
-                val mp = MediaPlayer.create(this@TimerService, uri) ?: return@launch
-                mediaPlayer = mp
-                mp.start()
-                delay(3000)
-                try {
+            mediaPlayer = MediaPlayer.create(this, uri)?.apply {
+                setOnCompletionListener { mp ->
                     mp.release()
-                } catch (_: IllegalStateException) {
-                    // Already released, ignore
+                    if (mediaPlayer === this) {
+                        mediaPlayer = null
+                    }
                 }
-                if (mediaPlayer === mp) {
-                    mediaPlayer = null
-                }
+                start()
             }
         }
     }
@@ -171,28 +168,23 @@ class TimerService : Service() {
             channelName,
             NotificationManager.IMPORTANCE_LOW
         )
-        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannel(chan)
+        notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.createNotificationChannel(chan)
 
-        val notificationBuilder = NotificationCompat.Builder(this, channelId)
-        val notification = notificationBuilder.setOngoing(true)
+        notificationBuilder = NotificationCompat.Builder(this, channelId)
+            .setOngoing(true)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Timer Running")
-            .setContentText("...")
-            .build()
-        startForeground(1, notification)
+
+        startForeground(1, notificationBuilder.setContentText("...").build())
     }
 
     private fun updateNotification(millisUntilFinished: Long) {
         val remainingTime = formatTime(millisUntilFinished)
-        val notificationBuilder = NotificationCompat.Builder(this, "timer_channel")
-        val notification = notificationBuilder.setOngoing(true)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Timer Running")
+        val notification = notificationBuilder
             .setContentText("Remaining: $remainingTime")
             .build()
-        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(1, notification)
+        notificationManager.notify(1, notification)
     }
 
     private fun formatTime(millis: Long): String {
