@@ -2,8 +2,6 @@ package com.example.piippari
 
 import android.app.Application
 import android.net.Uri
-import com.example.piippari.TimerServiceManager
-import com.example.piippari.TimerServiceManagerImpl
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.piippari.data.AppDatabase
