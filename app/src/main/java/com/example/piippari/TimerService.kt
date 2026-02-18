@@ -121,15 +121,17 @@ class TimerService : Service() {
                         remainingTimeInPhase = 0L
                     )
                 )
-                stopTimer()
+                stopTimer(cancelSound = false)
             }
         }.start()
     }
 
-    private fun stopTimer() {
+    private fun stopTimer(cancelSound: Boolean = true) {
         timer?.cancel()
         timer = null
-        soundJob?.cancel()
+        if (cancelSound) {
+            soundJob?.cancel()
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
