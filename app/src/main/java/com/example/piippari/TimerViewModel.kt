@@ -10,7 +10,6 @@ import com.example.piippari.data.TimerUiState
 import com.example.piippari.data.Workout
 import com.example.piippari.data.WorkoutConfigState
 import com.example.piippari.data.WorkoutRunState
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +41,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
     private val isWorkoutLogged = AtomicBoolean(false)
-    private var finishedStateJob: Job? = null
 
     init {
         val db = AppDatabase.getDatabase(application)
@@ -65,7 +63,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }.launchIn(viewModelScope)
 
-        finishedStateJob = timerServiceManager.timerState
+        timerServiceManager.timerState
             .filterNotNull()
             .map { it.isFinished }
             .distinctUntilChanged()
@@ -219,10 +217,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun showLoadDialog() {
-        if (!isSoundSelected()) {
-            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
-            return
-        }
         _uiState.value = _uiState.value.copy(showLoadDialog = true)
     }
 
@@ -231,10 +225,6 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun showHistoryDialog() {
-        if (!isSoundSelected()) {
-            _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
-            return
-        }
         _uiState.value = _uiState.value.copy(showHistoryDialog = true)
     }
 
