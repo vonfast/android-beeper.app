@@ -48,38 +48,41 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
     private var isBound = false
-    private var timerStateJobs: List<Job> = emptyList()
+    private var timerStateJob: Job? = null
+    private var finishedStateJob: Job? = null
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
         val binder = service as TimerService.TimerBinder
         isBound = true
-        timerStateJobs.forEach { it.cancel() }
-        timerStateJobs = listOf(
-            binder.timerState
-                .onEach { timerState ->
-                    _uiState.value = _uiState.value.copy(
-                        isRunning = timerState.isRunning,
-                        isFinished = timerState.isFinished,
-                        runState = timerState.runState
-                    )
-                }.launchIn(viewModelScope),
 
-            binder.timerState
-                .map { it.isFinished }
-                .distinctUntilChanged()
-                .onEach { isFinished ->
-                    if (isFinished) {
-                        _uiState.value.loadedPresetName?.let { name ->
-                            logWorkout(name)
-                        }
+        timerStateJob?.cancel()
+        timerStateJob = binder.timerState
+            .onEach { timerState ->
+                _uiState.value = _uiState.value.copy(
+                    isRunning = timerState.isRunning,
+                    isFinished = timerState.isFinished,
+                    runState = timerState.runState
+                )
+            }.launchIn(viewModelScope)
+
+        finishedStateJob?.cancel()
+        finishedStateJob = binder.timerState
+            .map { it.isFinished }
+            .distinctUntilChanged()
+            .onEach { isFinished ->
+                if (isFinished) {
+                    _uiState.value.loadedPresetName?.let { name ->
+                        logWorkout(name)
                     }
-                }.launchIn(viewModelScope)
-        )
+                }
+            }.launchIn(viewModelScope)
     }
 
     override fun onServiceDisconnected(arg0: ComponentName) {
-        timerStateJobs.forEach { it.cancel() }
-        timerStateJobs = emptyList()
+        timerStateJob?.cancel()
+        finishedStateJob?.cancel()
+        timerStateJob = null
+        finishedStateJob = null
         isBound = false
     }
 
@@ -99,8 +102,10 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         if (isBound) {
             getApplication<Application>().unbindService(this)
             isBound = false
-            timerStateJobs.forEach { it.cancel() }
-            timerStateJobs = emptyList()
+            timerStateJob?.cancel()
+            finishedStateJob?.cancel()
+            timerStateJob = null
+            finishedStateJob = null
         }
     }
 
@@ -263,22 +268,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     fun loadPreset(workout: Workout) {
         val totalTime = workout.intervals.sumOf { it.toLong() } * workout.rounds
-        val intervalMinutes = workout.intervals.map { (it / 60).toString() }
-        val intervalSeconds = workout.intervals.map { (it % 60).toString() }
-        val intervalMinutesInput = List(MAX_INTERVALS) { "" }.toMutableList()
-        val intervalSecondsInput = List(MAX_INTERVALS) { "" }.toMutableList()
-        workout.intervals.indices.forEach {
-            intervalMinutesInput[it] = intervalMinutes[it]
-            intervalSecondsInput[it] = intervalSeconds[it]
-        }
-
         _uiState.value = _uiState.value.copy(
-            configState = WorkoutConfigState(
-                intervalMinutesInput = intervalMinutesInput,
-                intervalSecondsInput = intervalSecondsInput,
-                numberOfIntervalsInput = workout.intervals.size.toString(),
-                roundsInput = workout.rounds.toString()
-            ),
+            configState = WorkoutConfigState.fromWorkout(workout),
             isDefiningWorkout = false,
             isWorkoutDefined = true,
             showLoadDialog = false,

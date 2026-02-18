@@ -9,7 +9,27 @@ data class WorkoutConfigState(
     val intervalMinutesInput: List<String> = List(MAX_INTERVALS) { "" },
     val intervalSecondsInput: List<String> = List(MAX_INTERVALS) { "" },
     val roundsInput: String = ""
-)
+) {
+    companion object {
+        fun fromWorkout(workout: Workout): WorkoutConfigState {
+            val intervalMinutes = workout.intervals.map { (it / 60).toString() }
+            val intervalSeconds = workout.intervals.map { (it % 60).toString() }
+            val intervalMinutesInput = List(MAX_INTERVALS) { "" }.toMutableList()
+            val intervalSecondsInput = List(MAX_INTERVALS) { "" }.toMutableList()
+            workout.intervals.indices.forEach {
+                intervalMinutesInput[it] = intervalMinutes[it]
+                intervalSecondsInput[it] = intervalSeconds[it]
+            }
+
+            return WorkoutConfigState(
+                intervalMinutesInput = intervalMinutesInput,
+                intervalSecondsInput = intervalSecondsInput,
+                numberOfIntervalsInput = workout.intervals.size.toString(),
+                roundsInput = workout.rounds.toString()
+            )
+        }
+    }
+}
 
 data class WorkoutRunState(
     val intervalsInSeconds: List<Int> = emptyList(),
