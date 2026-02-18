@@ -55,9 +55,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
-import com.example.piippari.data.CompletedWorkout
 import com.example.piippari.data.TimerUiState
-import com.example.piippari.data.Workout
 import com.example.piippari.ui.theme.PiippariTheme
 import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
@@ -176,8 +174,6 @@ fun WorkoutScreen(
     ringtonePickerLauncher: ActivityResultLauncher<Intent>
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val allWorkouts by viewModel.allWorkouts.collectAsState(initial = emptyList())
-    val allCompletedWorkouts by viewModel.allCompletedWorkouts.collectAsState(initial = emptyList())
     val showNameForNewWorkoutDialog by viewModel.showNameForNewWorkoutDialog.collectAsState()
 
     Column(
@@ -204,11 +200,11 @@ fun WorkoutScreen(
     }
 
     if (uiState.showLoadDialog) {
-        LoadPresetDialog(viewModel, allWorkouts)
+        LoadPresetDialog(viewModel)
     }
 
     if (uiState.showHistoryDialog) {
-        HistoryDialog(viewModel, allCompletedWorkouts)
+        HistoryDialog(viewModel)
     }
 
     if (uiState.showSoundNotSelectedError) {
@@ -294,8 +290,12 @@ fun TimeInput(
     minutesValue: String,
     onMinutesChange: (String) -> Unit,
     secondsValue: String,
-    onSecondsChange: (String) -> Unit
+    onSecondsChange: (String) -> Unit,
+    isError: Boolean
 ) {
+    val localMinutesError = minutesValue.isNotEmpty() && minutesValue.toIntOrNull() == null
+    val localSecondsError = secondsValue.isNotEmpty() && (secondsValue.toIntOrNull() == null || secondsValue.toIntOrNull()?.let { it > 59 } == true)
+
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = label, style = MaterialTheme.typography.titleMedium)
         Spacer(modifier = Modifier.height(8.dp))
@@ -307,7 +307,7 @@ fun TimeInput(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(100.dp),
                 singleLine = true,
-                isError = minutesValue.isNotEmpty() && minutesValue.toIntOrNull() == null
+                isError = isError || localMinutesError
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(":", style = MaterialTheme.typography.headlineMedium)
@@ -319,7 +319,7 @@ fun TimeInput(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(100.dp),
                 singleLine = true,
-                isError = secondsValue.isNotEmpty() && (secondsValue.toIntOrNull() == null || secondsValue.toIntOrNull()?.let { it > 59 } == true)
+                isError = isError || localSecondsError
             )
         }
     }
@@ -343,13 +343,18 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         }
 
         itemsIndexed(configState.intervalMinutesInput) { index, _ ->
+            val intervalInSeconds = (configState.intervalMinutesInput[index].toIntOrNull() ?: 0) * 60 +
+                    (configState.intervalSecondsInput[index].toIntOrNull() ?: 0)
+            val isIntervalError = uiState.isError && intervalInSeconds <= 0
+
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TimeInput(
                     label = "Intervalli ${index + 1}",
                     minutesValue = configState.intervalMinutesInput[index],
                     onMinutesChange = { viewModel.setIntervalMinutesInput(index, it) },
                     secondsValue = configState.intervalSecondsInput[index],
-                    onSecondsChange = { viewModel.setIntervalSecondsInput(index, it) }
+                    onSecondsChange = { viewModel.setIntervalSecondsInput(index, it) },
+                    isError = isIntervalError
                 )
                 if (configState.intervalMinutesInput.size > 1) {
                     IconButton(onClick = { viewModel.removeInterval(index) }) {
@@ -371,6 +376,8 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
         }
 
         item {
+            val isRoundsError =
+                uiState.isError && ((configState.roundsInput.toIntOrNull() ?: 0) <= 0)
             OutlinedTextField(
                 value = configState.roundsInput,
                 onValueChange = { viewModel.setRoundsInput(it) },
@@ -384,7 +391,8 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
                         focusManager.clearFocus()
                     }
                 ),
-                modifier = Modifier.width(200.dp)
+                modifier = Modifier.width(200.dp),
+                isError = isRoundsError
             )
             Spacer(modifier = Modifier.height(32.dp))
         }
@@ -479,7 +487,8 @@ fun WorkoutSummary(uiState: TimerUiState, viewModel: TimerViewModel) {
 
 
 @Composable
-fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
+fun LoadPresetDialog(viewModel: TimerViewModel) {
+    val workouts by viewModel.allWorkouts.collectAsState(initial = emptyList())
     AlertDialog(
         onDismissRequest = { viewModel.hideLoadDialog() },
         title = { Text("Lataa harjoitus") },
@@ -531,7 +540,8 @@ fun LoadPresetDialog(viewModel: TimerViewModel, workouts: List<Workout>) {
 }
 
 @Composable
-fun HistoryDialog(viewModel: TimerViewModel, completedWorkouts: List<CompletedWorkout>) {
+fun HistoryDialog(viewModel: TimerViewModel) {
+    val completedWorkouts by viewModel.allCompletedWorkouts.collectAsState(initial = emptyList())
     val reversedWorkouts = remember(completedWorkouts) { completedWorkouts.reversed() }
 
     AlertDialog(

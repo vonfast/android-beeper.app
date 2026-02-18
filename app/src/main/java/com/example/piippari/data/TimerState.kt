@@ -6,7 +6,8 @@ data class WorkoutConfigState(
     val name: String = "",
     val intervalMinutesInput: List<String> = listOf(""),
     val intervalSecondsInput: List<String> = listOf(""),
-    val roundsInput: String = ""
+    val roundsInput: String = "",
+    val isError: Boolean = false
 ) {
     companion object {
         fun fromWorkout(workout: Workout): WorkoutConfigState {
@@ -49,5 +50,6 @@ data class TimerUiState(
     val loadedPresetName: String? = null,
     val selectedSoundUri: Uri? = null,
     val showSoundNotSelectedError: Boolean = false,
-    val permissionRequested: Boolean = false
+    val permissionRequested: Boolean = false,
+    val isError: Boolean = false
 )
