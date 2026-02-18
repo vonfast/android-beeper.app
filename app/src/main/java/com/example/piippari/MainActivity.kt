@@ -216,19 +216,17 @@ fun WorkoutScreen(
 
     uiState.workoutToDelete?.let { workout ->
         DeleteConfirmationDialog(
-            item = workout,
-            onConfirm = { viewModel.deleteWorkout(it) },
-            onDismiss = { viewModel.hideDeleteWorkoutConfirmation() },
-            itemName = workout.name
+            itemName = workout.name,
+            onConfirm = { viewModel.deleteWorkout(workout) },
+            onDismiss = { viewModel.hideDeleteWorkoutConfirmation() }
         )
     }
 
     uiState.completedWorkoutToDelete?.let { completedWorkout ->
         DeleteConfirmationDialog(
-            item = completedWorkout,
-            onConfirm = { viewModel.deleteCompletedWorkout(it) },
-            onDismiss = { viewModel.hideDeleteCompletedWorkoutConfirmation() },
-            itemName = completedWorkout.name
+            itemName = completedWorkout.name,
+            onConfirm = { viewModel.deleteCompletedWorkout(completedWorkout) },
+            onDismiss = { viewModel.hideDeleteCompletedWorkoutConfirmation() }
         )
     }
 }
@@ -676,18 +674,17 @@ fun SoundNotSelectedDialog(viewModel: TimerViewModel) {
 }
 
 @Composable
-fun <T> DeleteConfirmationDialog(
-    item: T,
-    onConfirm: (T) -> Unit,
-    onDismiss: () -> Unit,
-    itemName: String
+fun DeleteConfirmationDialog(
+    itemName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Vahvista poisto") },
-        text = { Text("Haluatko varmasti poistaa harjoituksen \"$itemName\"?") },
+        text = { Text("Haluatko varmasti poistaa harjoituksen \"$itemName\"?" ) },
         confirmButton = {
-            Button(onClick = { onConfirm(item) }) {
+            Button(onClick = onConfirm) {
                 Text("Poista")
             }
         },
