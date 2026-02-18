@@ -129,7 +129,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         }
     }
 
-    private fun requireSoundSelected(): Boolean {
+    private fun validateSoundSelected(): Boolean {
         return if (_uiState.value.selectedSoundUri == null) {
             _uiState.value = _uiState.value.copy(showSoundNotSelectedError = true)
             false
@@ -137,7 +137,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun startDefiningWorkout() {
-        if (!requireSoundSelected()) return
+        if (!validateSoundSelected()) return
         _showNameForNewWorkoutDialog.value = true
     }
 
@@ -200,10 +200,9 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun startWorkout() {
-        if (!requireSoundSelected()) return
+        if (!validateSoundSelected()) return
         if (!_uiState.value.isWorkoutDefined) return
 
-        _uiState.value = _uiState.value.copy(isRunning = true, isFinished = false)
         val runState = _uiState.value.runState
         val intent = Intent(getApplication(), TimerService::class.java).apply {
             action = TimerService.ACTION_START
@@ -224,14 +223,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun resetWorkout() {
-        stopWorkout()
         _uiState.value = TimerUiState().copy(
-            selectedSoundUri = _uiState.value.selectedSoundUri
+            selectedSoundUri = _uiState.value.selectedSoundUri,
+            showWorkoutFinished = false
         )
     }
 
     fun showLoadDialog() {
-        if (!requireSoundSelected()) return
+        if (!validateSoundSelected()) return
         _uiState.value = _uiState.value.copy(showLoadDialog = true)
     }
 
@@ -240,7 +239,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun showHistoryDialog() {
-        if (!requireSoundSelected()) return
+        if (!validateSoundSelected()) return
         _uiState.value = _uiState.value.copy(showHistoryDialog = true)
     }
 
@@ -258,14 +257,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             val completedWorkout = CompletedWorkout(name = name, intervals = runState.intervalsInSeconds, rounds = runState.rounds)
             historyRepository.saveCompletedWorkout(completedWorkout)
 
-            _uiState.value = TimerUiState().copy(
-                selectedSoundUri = _uiState.value.selectedSoundUri
-            )
+            _uiState.value = _uiState.value.copy(showWorkoutFinished = true)
         }
     }
 
     fun loadPreset(workout: Workout) {
-        val totalTime = workout.intervals.sum() * workout.rounds
+        val totalTime = workout.intervals.sumOf { it.toLong() } * workout.rounds
         val intervalMinutes = workout.intervals.map { (it / 60).toString() }
         val intervalSeconds = workout.intervals.map { (it % 60).toString() }
         val intervalMinutesInput = List(MAX_INTERVALS) { "" }.toMutableList()
@@ -288,7 +285,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             runState = WorkoutRunState(
                 intervalsInSeconds = workout.intervals,
                 rounds = workout.rounds,
-                totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime.toLong()),
+                totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime),
                 numberOfIntervals = workout.intervals.size
             ),
             loadedPresetName = workout.name
