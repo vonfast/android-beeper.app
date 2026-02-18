@@ -10,6 +10,7 @@ import android.os.Binder
 import android.os.CountDownTimer
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.net.toUri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,7 +45,7 @@ class TimerService : Service() {
                 rounds = intent.getIntExtra(EXTRA_ROUNDS, 0)
                 loadedPresetName = intent.getStringExtra(EXTRA_PRESET_NAME)
                 intent.getStringExtra(EXTRA_SOUND_URI)?.let {
-                    if (it.isNotEmpty()) soundUri = Uri.parse(it)
+                    if (it.isNotEmpty()) soundUri = it.toUri()
                 }
                 totalWorkoutTime = (intervals.sum() * rounds).toLong() * 1000
                 startForegroundService()
