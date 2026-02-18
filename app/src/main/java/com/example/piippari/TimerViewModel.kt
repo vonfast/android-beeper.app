@@ -152,29 +152,42 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(configState = _uiState.value.configState.copy(roundsInput = filteredInput))
     }
 
-    fun confirmWorkout() {
-        val config = _uiState.value.configState
+    private fun parseWorkoutInputs(config: WorkoutConfigState): Pair<List<Int>, Int> {
         val intervals = config.intervalMinutesInput.mapIndexed { i, min ->
             (min.toIntOrNull() ?: 0) * 60 + (config.intervalSecondsInput[i].toIntOrNull() ?: 0)
         }
         val rounds = config.roundsInput.toIntOrNull() ?: 0
+        return Pair(intervals, rounds)
+    }
 
-        if (rounds > 0 && intervals.all { it > 0 }) {
+    private fun isWorkoutValid(intervals: List<Int>, rounds: Int): Boolean {
+        return rounds > 0 && intervals.all { it > 0 }
+    }
+
+    private fun updateUiForConfirmedWorkout(name: String, intervals: List<Int>, rounds: Int) {
+        val totalTime = calculateTotalTime(intervals, rounds)
+        _uiState.value = _uiState.value.copy(
+            isDefiningWorkout = false,
+            isWorkoutDefined = true,
+            isFinished = false,
+            runState = WorkoutRunState(
+                intervalsInSeconds = intervals,
+                rounds = rounds,
+                totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime),
+                numberOfIntervals = intervals.size
+            ),
+            workoutName = name
+        )
+    }
+
+    fun confirmWorkout() {
+        val config = _uiState.value.configState
+        val (intervals, rounds) = parseWorkoutInputs(config)
+
+        if (isWorkoutValid(intervals, rounds)) {
             prepareForNewWorkout()
             saveWorkout(config.name, intervals, rounds)
-            val totalTime = calculateTotalTime(intervals, rounds)
-            _uiState.value = _uiState.value.copy(
-                isDefiningWorkout = false,
-                isWorkoutDefined = true,
-                isFinished = false,
-                runState = WorkoutRunState(
-                    intervalsInSeconds = intervals,
-                    rounds = rounds,
-                    totalWorkoutTime = TimeUnit.SECONDS.toMillis(totalTime),
-                    numberOfIntervals = intervals.size
-                ),
-                workoutName = config.name
-            )
+            updateUiForConfirmedWorkout(config.name, intervals, rounds)
         }
     }
 
