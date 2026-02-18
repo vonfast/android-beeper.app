@@ -314,11 +314,14 @@ fun TimeInput(
     val secondsParseError = secondsValue.isNotEmpty() && secondsValue.toIntOrNull() == null
     val secondsRangeError = secondsValue.toIntOrNull()?.let { it > 59 } == true
 
-    val minutesSupportingText = if (minutesParseError) "Virheellinen luku" else null
+    val minutesSupportingText = when {
+        minutesParseError -> "Virheellinen luku"
+        isIntervalError -> "Aika ei voi olla nolla."
+        else -> null
+    }
     val secondsSupportingText = when {
         secondsParseError -> "Virheellinen luku"
         secondsRangeError -> "Max 59"
-        isIntervalError -> "Aika ei voi olla nolla."
         else -> null
     }
 
