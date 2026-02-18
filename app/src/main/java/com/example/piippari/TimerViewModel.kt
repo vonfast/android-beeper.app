@@ -206,8 +206,11 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     fun startWorkout() {
+        if (_uiState.value.isRunning) return
         if (!validateSoundSelected()) return
         if (!_uiState.value.isWorkoutDefined) return
+
+        isWorkoutLogged = false
 
         val runState = _uiState.value.runState
         val intent = Intent(getApplication(), TimerService::class.java).apply {
