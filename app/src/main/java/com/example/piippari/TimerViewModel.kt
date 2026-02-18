@@ -1,12 +1,9 @@
 package com.example.piippari
 
 import android.app.Application
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
 import android.net.Uri
-import android.os.IBinder
+import com.example.piippari.TimerServiceManager
+import com.example.piippari.TimerServiceManagerImpl
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.piippari.data.AppDatabase
@@ -23,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -30,10 +28,11 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-class TimerViewModel(application: Application) : AndroidViewModel(application), ServiceConnection {
+class TimerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: WorkoutRepository
     private val historyRepository: WorkoutHistoryRepository
+    private val timerServiceManager: TimerServiceManager
 
     private val _uiState = MutableStateFlow(TimerUiState())
     val uiState: StateFlow<TimerUiState> = _uiState.asStateFlow()
@@ -44,17 +43,21 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     val allWorkouts: Flow<List<Workout>>
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
-    private val isBound = AtomicBoolean(false)
     private val isWorkoutLogged = AtomicBoolean(false)
-    private var timerStateJob: Job? = null
     private var finishedStateJob: Job? = null
 
-    override fun onServiceConnected(className: ComponentName, service: IBinder) {
-        val binder = service as TimerService.TimerBinder
-        isBound.set(true)
+    init {
+        val db = AppDatabase.getDatabase(application)
+        repository = WorkoutRepository(db.workoutDao())
+        historyRepository = WorkoutHistoryRepository(db.completedWorkoutDao())
+        allWorkouts = repository.getAllWorkouts()
+        allCompletedWorkouts = historyRepository.getAllCompletedWorkouts()
 
-        timerStateJob?.cancel()
-        timerStateJob = binder.timerState
+        timerServiceManager = TimerServiceManagerImpl(application, viewModelScope)
+        timerServiceManager.connect()
+
+        timerServiceManager.timerState
+            .filterNotNull()
             .onEach { timerState ->
                 _uiState.value = _uiState.value.copy(
                     isRunning = timerState.isRunning,
@@ -64,15 +67,12 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
                 )
             }.launchIn(viewModelScope)
 
-        finishedStateJob?.cancel()
-        finishedStateJob = binder.timerState
+        finishedStateJob = timerServiceManager.timerState
+            .filterNotNull()
             .map { it.isFinished }
             .distinctUntilChanged()
             .onEach { isFinished ->
                 if (isFinished && isWorkoutLogged.compareAndSet(false, true)) {
-                    // Estä uudelleenkirjaus, jos palveluyhteys katkeaa ja palautuu.
-                    // Kirjaa harjoitus vain, jos se on tallennettu esiasetus, jolla on nimi.
-                    // Nimeämättömiä harjoituksia ei kirjata.
                     _uiState.value.workoutName?.let {
                         logWorkout(it)
                     }
@@ -80,39 +80,11 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             }.launchIn(viewModelScope)
     }
 
-    override fun onServiceDisconnected(arg0: ComponentName) {
-        timerStateJob?.cancel()
-        finishedStateJob?.cancel()
-        timerStateJob = null
-        finishedStateJob = null
-        isBound.set(false)
-    }
-
-    init {
-        val db = AppDatabase.getDatabase(application)
-        repository = WorkoutRepository(db.workoutDao())
-        historyRepository = WorkoutHistoryRepository(db.completedWorkoutDao())
-        allWorkouts = repository.getAllWorkouts()
-        allCompletedWorkouts = historyRepository.getAllCompletedWorkouts()
-        Intent(application, TimerService::class.java).also { intent ->
-            application.startService(intent)
-            application.bindService(intent, this, Context.BIND_AUTO_CREATE)
-        }
-    }
-
     override fun onCleared() {
         super.onCleared()
-        if (isBound.compareAndSet(true, false)) {
-            getApplication<Application>().unbindService(this)
-            timerStateJob?.cancel()
-            finishedStateJob?.cancel()
-            timerStateJob = null
-            finishedStateJob = null
-        }
-        if (!_uiState.value.isRunning) {
-            Intent(getApplication(), TimerService::class.java).also { intent ->
-                getApplication<Application>().stopService(intent)
-            }
+        timerServiceManager.disconnect()
+        if (!_uiState.value.isRunning && !_uiState.value.isPaused) {
+            timerServiceManager.stopService()
         }
     }
 
@@ -225,35 +197,24 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         prepareForNewWorkout()
 
         val runState = _uiState.value.runState
-        val intent = Intent(getApplication(), TimerService::class.java).apply {
-            action = TimerService.ACTION_START
-            putIntegerArrayListExtra(TimerService.EXTRA_INTERVALS, ArrayList(runState.intervalsInSeconds))
-            putExtra(TimerService.EXTRA_ROUNDS, runState.rounds)
-            putExtra(TimerService.EXTRA_PRESET_NAME, _uiState.value.workoutName)
-            putExtra(TimerService.EXTRA_SOUND_URI, _uiState.value.selectedSoundUri.toString())
-        }
-        getApplication<Application>().startService(intent)
+        timerServiceManager.startWorkout(
+            intervals = runState.intervalsInSeconds,
+            rounds = runState.rounds,
+            presetName = _uiState.value.workoutName,
+            soundUri = _uiState.value.selectedSoundUri.toString()
+        )
     }
 
     fun pauseWorkout() {
-        val intent = Intent(getApplication(), TimerService::class.java).apply {
-            action = TimerService.ACTION_PAUSE
-        }
-        getApplication<Application>().startService(intent)
+        timerServiceManager.pauseWorkout()
     }
 
     fun resumeWorkout() {
-        val intent = Intent(getApplication(), TimerService::class.java).apply {
-            action = TimerService.ACTION_RESUME
-        }
-        getApplication<Application>().startService(intent)
+        timerServiceManager.resumeWorkout()
     }
 
     fun stopWorkout() {
-        val intent = Intent(getApplication(), TimerService::class.java).apply {
-            action = TimerService.ACTION_STOP
-        }
-        getApplication<Application>().startService(intent)
+        timerServiceManager.stopWorkout()
     }
 
     fun resetWorkout() {
