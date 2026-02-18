@@ -44,14 +44,14 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     val allWorkouts: Flow<List<Workout>>
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
-    private var isBound = false
+    private val isBound = AtomicBoolean(false)
     private val isWorkoutLogged = AtomicBoolean(false)
     private var timerStateJob: Job? = null
     private var finishedStateJob: Job? = null
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
         val binder = service as TimerService.TimerBinder
-        isBound = true
+        isBound.set(true)
 
         timerStateJob?.cancel()
         timerStateJob = binder.timerState
@@ -85,7 +85,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         finishedStateJob?.cancel()
         timerStateJob = null
         finishedStateJob = null
-        isBound = false
+        isBound.set(false)
     }
 
     init {
@@ -102,9 +102,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
 
     override fun onCleared() {
         super.onCleared()
-        if (isBound) {
+        if (isBound.compareAndSet(true, false)) {
             getApplication<Application>().unbindService(this)
-            isBound = false
             timerStateJob?.cancel()
             finishedStateJob?.cancel()
             timerStateJob = null
