@@ -199,7 +199,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application) {
             intervals = runState.intervalsInSeconds,
             rounds = runState.rounds,
             presetName = _uiState.value.workoutName,
-            soundUri = _uiState.value.selectedSoundUri.toString()
+            soundUri = _uiState.value.selectedSoundUri!!.toString()
         )
     }
 
