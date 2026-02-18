@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -328,28 +326,32 @@ fun TimeInput(
 fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
     val numberOfIntervals = uiState.numberOfIntervalsInput.toIntOrNull()?.takeIf { it in 2..6 } ?: 2
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Määritä harjoitus: ${uiState.loadedPresetName}",
-            style = MaterialTheme.typography.headlineSmall
-        )
-        Spacer(modifier = Modifier.height(16.dp))
+        item {
+            Text(
+                text = "Määritä harjoitus: ${uiState.loadedPresetName}",
+                style = MaterialTheme.typography.headlineSmall
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+        }
 
-        OutlinedTextField(
-            value = uiState.numberOfIntervalsInput,
-            onValueChange = { viewModel.setNumberOfIntervalsInput(it) },
-            label = { Text("Intervallien lukumäärä (2-6)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.width(200.dp),
-            singleLine = true,
-            isError = uiState.numberOfIntervalsInput.toIntOrNull()?.let { it !in 2..6 } ?: uiState.numberOfIntervalsInput.isNotEmpty()
-        )
-        Spacer(modifier = Modifier.height(16.dp))
+        item {
+            OutlinedTextField(
+                value = uiState.numberOfIntervalsInput,
+                onValueChange = { viewModel.setNumberOfIntervalsInput(it) },
+                label = { Text("Intervallien lukumäärä (2-6)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(200.dp),
+                singleLine = true,
+                isError = uiState.numberOfIntervalsInput.toIntOrNull()?.let { it !in 2..6 } ?: uiState.numberOfIntervalsInput.isNotEmpty()
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+        }
 
-        for (index in 0 until numberOfIntervals) {
+        items(count = numberOfIntervals) { index ->
             TimeInput(
                 label = "Intervalli ${index + 1}",
                 minutesValue = uiState.intervalMinutesInput[index],
@@ -360,23 +362,27 @@ fun WorkoutDefinition(uiState: TimerUiState, viewModel: TimerViewModel) {
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        OutlinedTextField(
-            value = uiState.roundsInput,
-            onValueChange = { viewModel.setRoundsInput(it) },
-            label = { Text("Kierrosten määrä") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            isError = uiState.roundsInput.isNotEmpty() && (uiState.roundsInput.toIntOrNull() == null || uiState.roundsInput.toIntOrNull()!! < 1)
-        )
-        Spacer(modifier = Modifier.height(32.dp))
+        item {
+            OutlinedTextField(
+                value = uiState.roundsInput,
+                onValueChange = { viewModel.setRoundsInput(it) },
+                label = { Text("Kierrosten määrä") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                isError = uiState.roundsInput.isNotEmpty() && (uiState.roundsInput.toIntOrNull() == null || uiState.roundsInput.toIntOrNull()!! < 1)
+            )
+            Spacer(modifier = Modifier.height(32.dp))
+        }
 
-        Row {
-            Button(onClick = { uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } }) {
-                Text("Tallenna")
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Button(onClick = { viewModel.cancelDefiningWorkout() }) {
-                Text("Peruuta")
+        item {
+            Row {
+                Button(onClick = { uiState.loadedPresetName?.let { viewModel.confirmWorkout(it) } }) {
+                    Text("Tallenna")
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Button(onClick = { viewModel.cancelDefiningWorkout() }) {
+                    Text("Peruuta")
+                }
             }
         }
     }
