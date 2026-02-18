@@ -318,6 +318,7 @@ fun TimeInput(
     val secondsSupportingText = when {
         secondsParseError -> "Virheellinen luku"
         secondsRangeError -> "Max 59"
+        isIntervalError -> "Aika ei voi olla nolla."
         else -> null
     }
 
@@ -351,14 +352,6 @@ fun TimeInput(
                 supportingText = {
                     secondsSupportingText?.let { Text(it) }
                 }
-            )
-        }
-        if (isIntervalError) {
-            Text(
-                "Aika ei voi olla nolla.",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp)
             )
         }
     }
@@ -680,7 +673,7 @@ fun DeleteConfirmationDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Vahvista poisto") },
-        text = { Text("Haluatko varmasti poistaa harjoituksen \"$itemName\"?" ) },
+        text = { Text("Haluatko varmasti poistaa harjoituksen \"$itemName\"?") },
         confirmButton = {
             Button(onClick = onConfirm) {
                 Text("Poista")
