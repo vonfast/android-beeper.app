@@ -24,6 +24,14 @@ class TimerServiceManagerImpl(
     private val _timerState = MutableStateFlow<TimerUiState?>(null)
     override val timerState: StateFlow<TimerUiState?> = _timerState.asStateFlow()
     private var timerStateJob: Job? = null
+    private var isBound = false
+
+    private fun cleanupConnection() {
+        timerStateJob?.cancel()
+        timerStateJob = null
+        timerService = null
+        _timerState.value = null
+    }
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
         val binder = service as TimerService.TimerBinder
@@ -35,10 +43,8 @@ class TimerServiceManagerImpl(
     }
 
     override fun onServiceDisconnected(arg0: ComponentName) {
-        timerStateJob?.cancel()
-        timerStateJob = null
-        timerService = null
-        _timerState.value = null
+        isBound = false
+        cleanupConnection()
     }
 
     override fun startWorkout(intervals: List<Int>, rounds: Int, presetName: String?, soundUri: String) {
@@ -74,15 +80,18 @@ class TimerServiceManagerImpl(
     }
 
     override fun connect() {
+        if (isBound) return
+        isBound = true
         Intent(application, TimerService::class.java).also { intent ->
             application.bindService(intent, this, Context.BIND_AUTO_CREATE)
         }
     }
 
     override fun disconnect() {
-        if (timerService != null) {
+        if (isBound) {
             application.unbindService(this)
-            timerService = null
+            isBound = false
+            cleanupConnection()
         }
     }
 
