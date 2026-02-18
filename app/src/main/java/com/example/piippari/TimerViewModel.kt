@@ -257,8 +257,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     }
 
     private fun logWorkout(name: String) {
+        val runState = _uiState.value.runState
         viewModelScope.launch {
-            val runState = _uiState.value.runState
             val completedWorkout = CompletedWorkout(name = name, intervals = runState.intervalsInSeconds, rounds = runState.rounds)
             historyRepository.saveCompletedWorkout(completedWorkout)
 
