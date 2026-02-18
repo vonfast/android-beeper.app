@@ -128,7 +128,7 @@ class TimerService : Service() {
                 val mp = MediaPlayer.create(this@TimerService, uri) ?: return@launch
                 mediaPlayer = mp
                 mp.start()
-                delay(5000)
+                delay(3000)
                 try {
                     mp.release()
                 } catch (_: IllegalStateException) {
