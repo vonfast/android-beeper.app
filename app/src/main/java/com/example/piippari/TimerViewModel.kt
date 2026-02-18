@@ -46,39 +46,41 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
     val allCompletedWorkouts: Flow<List<CompletedWorkout>>
 
     private var isBound = false
-    private var timerStateJob: Job? = null
+    private var timerStateJobs: List<Job> = emptyList()
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
         val binder = service as TimerService.TimerBinder
         isBound = true
-        timerStateJob?.cancel()
-        timerStateJob = binder.timerState
-            .onEach { timerState ->
-                _uiState.value = _uiState.value.copy(
-                    isRunning = timerState.isRunning,
-                    isFinished = timerState.isFinished,
-                    remainingTotalTime = timerState.remainingTotalTime,
-                    currentPhaseName = timerState.currentPhaseName,
-                    remainingTimeInPhase = timerState.remainingTimeInPhase
-                )
-            }.launchIn(viewModelScope)
+        timerStateJobs.forEach { it.cancel() }
+        timerStateJobs = listOf(
+            binder.timerState
+                .onEach { timerState ->
+                    _uiState.value = _uiState.value.copy(
+                        isRunning = timerState.isRunning,
+                        isFinished = timerState.isFinished,
+                        remainingTotalTime = timerState.remainingTotalTime,
+                        currentPhaseName = timerState.currentPhaseName,
+                        remainingTimeInPhase = timerState.remainingTimeInPhase
+                    )
+                }.launchIn(viewModelScope),
 
-        // Varmistetaan, että treeni logataan vain kerran
-        binder.timerState
-            .map { it.isFinished }
-            .distinctUntilChanged()
-            .onEach { isFinished ->
-                if (isFinished) {
-                    _uiState.value.loadedPresetName?.let { name ->
-                        logWorkout(name)
+            // Varmistetaan, että treeni logataan vain kerran
+            binder.timerState
+                .map { it.isFinished }
+                .distinctUntilChanged()
+                .onEach { isFinished ->
+                    if (isFinished) {
+                        _uiState.value.loadedPresetName?.let { name ->
+                            logWorkout(name)
+                        }
                     }
-                }
-            }.launchIn(viewModelScope)
+                }.launchIn(viewModelScope)
+        )
     }
 
     override fun onServiceDisconnected(arg0: ComponentName) {
-        timerStateJob?.cancel()
-        timerStateJob = null
+        timerStateJobs.forEach { it.cancel() }
+        timerStateJobs = emptyList()
         isBound = false
     }
 
@@ -98,8 +100,8 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
         if (isBound) {
             getApplication<Application>().unbindService(this)
             isBound = false
-            timerStateJob?.cancel()
-            timerStateJob = null
+            timerStateJobs.forEach { it.cancel() }
+            timerStateJobs = emptyList()
         }
     }
 
