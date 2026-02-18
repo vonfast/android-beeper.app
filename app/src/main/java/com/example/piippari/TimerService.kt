@@ -4,6 +4,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Binder
 import android.os.CountDownTimer
 import android.os.IBinder
@@ -26,6 +28,7 @@ class TimerService : Service() {
     private var rounds: Int = 0
     private var totalWorkoutTime: Long = 0
     private var loadedPresetName: String? = null
+    private var soundUri: Uri? = null
 
     inner class TimerBinder : Binder() {
         val timerState: StateFlow<TimerUiState> get() = this@TimerService.timerState
@@ -40,6 +43,9 @@ class TimerService : Service() {
                 intervals = intervalInts?.toList() ?: emptyList()
                 rounds = intent.getIntExtra(EXTRA_ROUNDS, 0)
                 loadedPresetName = intent.getStringExtra(EXTRA_PRESET_NAME)
+                intent.getStringExtra(EXTRA_SOUND_URI)?.let {
+                    if (it.isNotEmpty()) soundUri = Uri.parse(it)
+                }
                 totalWorkoutTime = (intervals.sum() * rounds).toLong() * 1000
                 startForegroundService()
                 startTimer()
@@ -65,12 +71,20 @@ class TimerService : Service() {
         )
 
         timer = object : CountDownTimer(totalWorkoutTime, 1000) {
+            var currentPhase: String? = null
             override fun onTick(millisUntilFinished: Long) {
                 updateUiState(millisUntilFinished)
                 updateNotification(millisUntilFinished)
+                if (currentPhase != _timerState.value.currentPhaseName) {
+                    if(currentPhase != null) { // Don't play on the very first phase
+                        playSound()
+                    }
+                    currentPhase = _timerState.value.currentPhaseName
+                }
             }
 
             override fun onFinish() {
+                playSound()
                 _timerState.value = _timerState.value.copy(
                     isRunning = false,
                     isFinished = true,
@@ -87,6 +101,15 @@ class TimerService : Service() {
         timer?.cancel()
         timer = null
         stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    private fun playSound() {
+        soundUri?.let {
+            MediaPlayer.create(this, it)?.apply {
+                setOnCompletionListener { mp -> mp.release() }
+                start()
+            }
+        }
     }
 
     private fun updateUiState(millisUntilFinished: Long) {
@@ -155,5 +178,6 @@ class TimerService : Service() {
         const val EXTRA_INTERVALS = "com.example.piippari.TimerService.EXTRA_INTERVALS"
         const val EXTRA_ROUNDS = "com.example.piippari.TimerService.EXTRA_ROUNDS"
         const val EXTRA_PRESET_NAME = "com.example.piippari.TimerService.EXTRA_PRESET_NAME"
+        const val EXTRA_SOUND_URI = "com.example.piippari.TimerService.EXTRA_SOUND_URI"
     }
 }

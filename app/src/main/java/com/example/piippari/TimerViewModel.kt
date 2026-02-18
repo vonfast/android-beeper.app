@@ -205,6 +205,7 @@ class TimerViewModel(application: Application) : AndroidViewModel(application), 
             putIntegerArrayListExtra(TimerService.EXTRA_INTERVALS, ArrayList(_uiState.value.intervalsInSeconds))
             putExtra(TimerService.EXTRA_ROUNDS, _uiState.value.rounds)
             putExtra(TimerService.EXTRA_PRESET_NAME, _uiState.value.loadedPresetName)
+            putExtra(TimerService.EXTRA_SOUND_URI, _uiState.value.selectedSoundUri.toString())
         }
         getApplication<Application>().startService(intent)
     }
